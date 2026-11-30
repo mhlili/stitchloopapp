@@ -58,12 +58,11 @@ CREATE TABLE user_settings (
     state                 VARCHAR(100)  NULL,
     postal_code           VARCHAR(20)   NULL,
     country               VARCHAR(100)  NULL,
-    auto_list_enabled     BOOLEAN       NOT NULL DEFAULT FALSE,
-    auto_list_after_days  INT           NOT NULL DEFAULT 30,
+    reminder_after_days   INT           NOT NULL DEFAULT 30,   -- Bottom of the Closet: remind after this many days unworn
     PRIMARY KEY (user_id),
     CONSTRAINT fk_settings_user FOREIGN KEY (user_id)
         REFERENCES users (user_id) ON DELETE CASCADE,
-    CONSTRAINT chk_auto_list_days CHECK (auto_list_after_days > 0)
+    CONSTRAINT chk_reminder_days CHECK (reminder_after_days > 0)
 );
 
 -- One-directional following (no mutual-follow requirement).
@@ -168,7 +167,7 @@ CREATE TABLE listings (
     item_id         INT            NOT NULL,
     user_id         INT            NOT NULL,
     price           DECIMAL(10,2)  NOT NULL,
-    source          VARCHAR(20)    NOT NULL DEFAULT 'manual',   -- 'manual' or 'auto' (auto-listed from Bottom of the Closet)
+    source          VARCHAR(20)    NOT NULL DEFAULT 'manual',   -- 'manual', or 'closet' (listed from Bottom of the Closet)
     status          VARCHAR(20)    NOT NULL DEFAULT 'active',
     listed_at       DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     -- Equals item_id only while the listing is active, otherwise NULL.
@@ -183,7 +182,7 @@ CREATE TABLE listings (
     CONSTRAINT fk_listings_item FOREIGN KEY (item_id) REFERENCES items (item_id),
     CONSTRAINT fk_listings_user FOREIGN KEY (user_id) REFERENCES users (user_id),
     CONSTRAINT chk_listing_price  CHECK (price > 0),
-    CONSTRAINT chk_listing_source CHECK (source IN ('manual', 'auto')),
+    CONSTRAINT chk_listing_source CHECK (source IN ('manual', 'closet')),
     CONSTRAINT chk_listing_status CHECK (status IN ('active', 'sold', 'cancelled'))
 );
 
@@ -348,20 +347,28 @@ LEFT JOIN outfits o
       AND o.worn_on  >= DATE(i.acquired_at)
 GROUP BY i.item_id, i.user_id, i.item_name, i.purchase_price, i.acquired_at;
 
--- "Bottom of the Closet": unlisted items for users with auto-listing on,
--- with a countdown until they'd be auto-listed.
+-- "Bottom of the Closet": items their owner hasn't worn in at least
+-- reminder_after_days (30 unless they change it) and that aren't listed.
+-- Shown to every user; nothing is listed automatically. The app suggests
+-- half the purchase price, and the owner chooses whether to list it.
 CREATE VIEW bottom_of_closet AS
 SELECT
     s.item_id,
     s.user_id,
     s.item_name,
+    s.purchase_price,
+    s.wear_count,
+    s.cost_per_wear,
     s.last_worn_on,
     s.days_since_worn,
-    us.auto_list_after_days,
-    GREATEST(us.auto_list_after_days - s.days_since_worn, 0) AS days_until_auto_list
+    COALESCE(us.reminder_after_days, 30)  AS reminder_after_days,
+    ROUND(s.purchase_price * 0.5, 2)      AS suggested_price,
+    (SELECT img.image_url FROM item_images img
+      WHERE img.item_id = s.item_id
+      ORDER BY img.sort_order LIMIT 1)    AS image_url
 FROM item_wear_stats s
-JOIN user_settings us ON us.user_id = s.user_id
-WHERE us.auto_list_enabled = TRUE
+LEFT JOIN user_settings us ON us.user_id = s.user_id
+WHERE s.days_since_worn >= COALESCE(us.reminder_after_days, 30)
   AND NOT EXISTS (
         SELECT 1 FROM listings l
         WHERE l.item_id = s.item_id AND l.status = 'active'

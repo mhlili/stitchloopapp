@@ -10,8 +10,8 @@ A school project for a database design class: a wardrobe app where users log the
 - `api/src/routes/` one file per feature (`auth`, `items`, `outfits`, `feed`, `listings`, `users`), mounted in `api/src/index.js`
 - `mobile/` Expo app (Expo Router, JavaScript `.jsx` files), run in Expo Go. `mobile/AGENTS.md` has Expo-specific rules.
 - `mobile/src/app/` screens only (Expo Router treats every file here as a route); `mobile/src/components/` shared UI (`AppHeader`, `TagSheet`); `mobile/src/lib/` helpers (`api.js`, `upload.js`, `dates.js`)
-- `projectsampledata/` `seed.sql` (fake data) and the class deliverable query files (`outfit_queries.sql`, `community_queries.sql`), which document expected results against the seed data
-- `projectguides/` how-to guides for the team, such as `AddQueriesToAPI.md`
+- `projectsampledata/` `seed.sql` (six `@seed.test` users: 32 items, 29 outfits), `maggie_setup.sql` (test user `maggie@test.com`, run after the seed), and the class deliverable query files (`outfit_queries.sql`, `community_queries.sql`, `stats_queries.sql`), which document expected results against the seed data. `migrate_closet_reminders.sql` and `add_closet_items.sql` are only for databases created before the reminders change; the shared database has already had both.
+- `projectguides/` how-to guides for the team: `AddQueriesToAPI.md`, `SettingUpYourOwnTestDatabase.md` (for the teammate without a seat on the shared Railway project)
 
 ## Commands
 
@@ -19,7 +19,8 @@ A school project for a database design class: a wardrobe app where users log the
 - API: `cd api && npm install && npm run dev` (port 3000, `node --watch`)
 - App: `cd mobile && npx expo start` (scan the QR code with Expo Go; add `-c` to clear the cache after editing `mobile/.env`)
 - Schema: run `api/schema.sql` in MySQL Workbench through the tunnel (`127.0.0.1:33061`). It uses `DELIMITER`, so it can't be run through `mysql2`. It drops and recreates every table, wiping the whole team's data, so never re-run it without telling the team.
-- Seed data: run `projectsampledata/seed.sql` after the schema. Safe to re-run; it only replaces the `@seed.test` users (password `pass123`).
+- Sample data: a new database is built with `schema.sql` → `seed.sql` → `maggie_setup.sql`. The shared database already has all of it. All test users have password `pass123`; test as `maggie@test.com`. Re-running `seed.sql` deletes and recreates only the `@seed.test` users (it has no transaction), which also removes Maggie's follows and purchases; re-run Parts 5 and 6 of `maggie_setup.sql` after.
+- Sample data is the source of truth in the repo: change `seed.sql` with targeted edits, never by replacing the whole file, and keep it matching the shared database. If the shared database needs a data change, write it as a small add-only script or statements, as with `add_closet_items.sql`. The `community_queries.sql` expected results depend on the seed's "Community: extra saves" block.
 
 ## Environment
 
@@ -38,7 +39,7 @@ A school project for a database design class: a wardrobe app where users log the
 
 - Raw SQL with `mysql2/promise` and `?` placeholders only, never string-built queries. No ORM: showing the SQL is the point of the class.
 - Multi-statement writes go through `withTransaction(conn => ...)` in `api/src/db.js`.
-- Express 5 forwards async errors to the handler in `api/src/index.js`, which maps `SQLSTATE 45000` (our triggers and procedure) to 400 with `err.sqlMessage`, `ER_DUP_ENTRY` to 409, and `ER_NO_REFERENCED_ROW_2` (foreign key points at a missing row) to 400 "Something this refers to does not exist". Anything else is logged and returned as 500.
+- Express 5 forwards async errors to the handler in `api/src/index.js`, which maps `SQLSTATE 45000` (our triggers and procedure) to 400 with `err.sqlMessage`, `ER_DUP_ENTRY` to 409, and `ER_NO_REFERENCED_ROW_2` (foreign key points at a missing row) to 400 "Something this refers to does not exist". Anything else is logged and returned as 500, including `ER_CHECK_CONSTRAINT_VIOLATED` and errors thrown with an `err.status`.
 - When adding a query, also add a runnable version with expected output to the matching file in `projectsampledata/` (see `projectguides/AddQueriesToAPI.md`).
 - Enforce business rules in the database where reasonable (constraints, triggers), and keep route handlers thin.
 
@@ -48,6 +49,8 @@ A school project for a database design class: a wardrobe app where users log the
 - An item is "for sale" when it has an active listing. There is no `items.status` column. A generated column `listings.active_item_id` with a unique index allows only one active listing per item.
 - Purchases happen only through the stored procedure `CALL purchase_listing(listing_id, buyer_id)`: it locks the listing (`FOR UPDATE`), validates, logs the transaction, marks the listing sold, transfers ownership (sets `purchase_price` to the sale price and `acquired_at` to now), and notifies both users, all atomically. `transactions.listing_id` is UNIQUE.
 - Cost-per-wear and "Bottom of the Closet" come from the views `item_wear_stats` and `bottom_of_closet`. Wear counts are derived from `outfit_items` joined to `outfits`, only counting the current owner's wears since `acquired_at`. Never store a wear count.
+- The Stats page's cost per wear is whole-wardrobe and all-time: `SUM(purchase_price) / SUM(wear_count)` over items with a purchase price, so it doesn't change with the month. It is deliberately not the average of each item's cost per wear (that skips never-worn items). Items sold and bought are counted per month from `transactions` (`GET /users/me/stats?month=YYYY-MM`, default this month).
+- Bottom of the Closet is a reminder, not auto-listing: nothing is listed automatically. `bottom_of_closet` shows every user's unlisted items not worn in `user_settings.reminder_after_days` (30 when the user has no settings row), with `suggested_price` = half the purchase price. The owner chooses to list from the warnings page, which creates a listing with `listings.source = 'closet'` (`'manual'` otherwise; a CHECK allows only those two).
 - `posts` has no `user_id`; the author comes from `posts.outfit_id -> outfits.user_id`. An outfit is posted at most once.
 - Triggers enforce: no self-follows, outfits can only be tagged with items the user owns, users can only list items they own. (Self-follow is a trigger, not a CHECK, because MySQL disallows CHECK on columns with `ON DELETE CASCADE`.)
 - Money is `DECIMAL(10,2)`; the pool uses `decimalNumbers: true` so prices arrive as JS numbers.
@@ -57,10 +60,11 @@ A school project for a database design class: a wardrobe app where users log the
 
 In scope: accounts, wardrobe (items with photos, tags, notes, purchase price), outfits (one photo + tagged items + date worn), a following feed (one-directional follows), likes and saves, listings and the marketplace, simulated purchases, notifications, the stats screen, Bottom of the Closet.
 
-Still placeholder screens (as of 2026-11-30): `(tabs)/account.jsx` (only the logout button), `(tabs)/wardrobe.jsx`, `stats.jsx`, `warnings.jsx`. Working: login, home (today's outfit), post editor, history, `outfit/[id]`, and the Community tab (All/Friends posts, Transactions for listings and purchases).
+Still to build (as of 2026-11-30): the wardrobe tab (`(tabs)/wardrobe.jsx`, placeholder), an add-item screen, and the account page (`(tabs)/account.jsx`, only the logout button so far), including a selling-preferences setting for `reminder_after_days` (until then it's changed in Workbench). Deploying the API to Railway is also not done; everyone runs it locally. Working: login, home (today's outfit), post editor, history, `outfit/[id]`, the Community tab (All/Friends posts, Transactions for listings and purchases), `stats.jsx` (cost per wear plus a 12-month picker for sold/bought) and `warnings.jsx` (Bottom of the Closet grid with "list it" at a suggested price). Stats and warnings open from the icons in `AppHeader`.
 
-Out of scope, don't build unless asked: scrapbook/decorated outfits, offers, trades, donations, mutual follows or friend requests, real payments or storing card numbers, NFC (would need a development build).
+Out of scope, don't build unless asked: auto-listing (replaced by Bottom of the Closet reminders; nothing runs on a schedule), scrapbook/decorated outfits, offers, trades, donations, mutual follows or friend requests, real payments or storing card numbers, NFC (would need a development build).
 
-## Open questions
+## Team notes
 
-- What price an item gets when auto-listed from Bottom of the Closet (`listings.price` is NOT NULL). Auto-listing itself would run as a scheduled job in Express, not a MySQL event.
+- Railway allows 4 members and the team has 5, so one teammate uses their own database (their own Railway project or local MySQL 8.4); see `projectguides/SettingUpYourOwnTestDatabase.md`. Schema changes must reach their copy too.
+- Avoid `git stash -a`: it stashes ignored files, including `.env` and `node_modules`. Use `git stash` or `git stash -u`.

@@ -190,6 +190,8 @@ The error handler already turns these database errors into readable responses:
 | `ER_NO_REFERENCED_ROW_2` | 400 | A foreign key points at a row that doesn't exist |
 | Anything else | 500 "Server error" | Check the API terminal for the real error |
 
+`ER_CHECK_CONSTRAINT_VIOLATED` isn't mapped yet, so a broken CHECK (like a listing price of 0, or a `source` other than `'manual'` or `'closet'`) comes back as a 500. Add a branch for it if a screen needs a readable message.
+
 ## When the logic belongs in the database
 
 Most queries belong in a route. Some logic is better saved in MySQL itself, which also shows off database features in our writeup.
@@ -215,7 +217,7 @@ Tell the team in the group chat before changing the schema, and commit `schema.s
 
 ## Calling the route from the app
 
-Screens call the API through `api()` in `mobile/lib/api.js`. It adds the login token, sends JSON, and throws an `Error` with the API's message when the request fails.
+Screens call the API through `api()` in `mobile/src/lib/api.js`. It adds the login token, sends JSON, and throws an `Error` with the API's message when the request fails.
 
 ```js
 import { api } from '../../lib/api';
@@ -249,9 +251,11 @@ Get a token for one of your test users:
 
 ```bash
 curl -X POST http://localhost:3000/auth/login -H "Content-Type: application/json" \
-  -d '{"email":"yourname_seller@test.com","password":"pass123"}'
+  -d '{"email":"maggie@test.com","password":"pass123"}'
 TOKEN=paste-the-token-here
 ```
+
+`maggie@test.com` (from `projectsampledata/maggie_setup.sql`) is the recommended test login: re-running `seed.sql` never deletes her. Any user you registered yourself works too.
 
 Then call your route:
 
@@ -286,20 +290,22 @@ Check this list before adding a route; what you need may already be there. Every
 | POST | `/auth/register` | Create a user and their settings row |
 | POST | `/auth/login` | Log in and get a token |
 | GET | `/items` | My wardrobe with wear counts and cost per wear |
-| GET | `/items/bottom-of-closet` | My unworn items and days until auto-listing |
+| GET | `/items/bottom-of-closet` | The warnings page. Returns `{ reminder_after_days, items: [...] }` (an object, not a plain list): my unlisted items not worn in at least that many days, longest first, each with `image_url`, `purchase_price`, `wear_count`, `cost_per_wear`, `last_worn_on`, `days_since_worn` and `suggested_price` (half the purchase price) |
 | POST | `/items` | Add an item with photos and tags |
-| GET | `/outfits` | My outfit history |
+| GET | `/outfits` | My outfit history, newest first, with each outfit's `post_id` and `caption` (null if not posted) |
+| GET | `/outfits/:id` | One of my outfits with its caption and tagged `items` |
 | POST | `/outfits` | Add an outfit, tag its items, optionally post it |
-| GET | `/feed` | Posts from people I follow, with like counts |
-| GET | `/posts/:id/items` | The items tagged in a post and their prices if listed |
+| PUT | `/outfits/:id` | Save the post editor: `{ photo_url, caption, item_ids }`. Only adds and removes the tags that changed, so outfits with since-sold items still save. Also posts the outfit, creating its post or updating the caption |
+| GET | `/feed` | Posts from people I follow, with like counts (Community "Friends") |
+| GET | `/posts` | Every post, newest first (Community "All") |
 | POST / DELETE | `/posts/:id/like` | Like or unlike a post |
 | POST / DELETE | `/posts/:id/save` | Save or unsave a post |
-| GET | `/listings` | The marketplace, minus my own listings |
-| POST | `/listings` | List one of my items |
+| GET | `/listings` | The marketplace, minus my own listings (Community "Transactions") |
+| POST | `/listings` | List one of my items: `{ item_id, price, source? }`, where `source` is `'manual'` (default) or `'closet'` when listed from Bottom of the Closet |
 | DELETE | `/listings/:id` | Take my listing down |
 | POST | `/listings/:id/purchase` | Buy a listing (calls `purchase_listing`) |
-| GET | `/users/me/stats` | Average cost per wear and items sold this month |
+| GET | `/users/me/stats?month=YYYY-MM` | The Stats page. Returns `{ month, cost_per_wear, total_spent, total_wears, items_sold, items_bought }`. Cost per wear is whole-wardrobe and all-time (total spent ÷ total wears), so it's the same for every month; sold and bought are for the chosen month, which defaults to this one |
 | GET | `/users/me/notifications` | My latest notifications |
 | POST / DELETE | `/users/:id/follow` | Follow or unfollow a user |
 
-The item detail, edit and tag routes in this guide are examples and aren't in the code yet. Whoever builds those screens should add them.
+The item detail, edit and tag routes in this guide are examples and aren't in the code yet. Whoever builds those screens should add them. The runnable SQL behind the outfit, stats and Community routes is in `projectsampledata/` (`outfit_queries.sql`, `stats_queries.sql`, `community_queries.sql`).

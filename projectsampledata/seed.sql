@@ -39,27 +39,27 @@ DELETE FROM users WHERE email LIKE '%@seed.test';
 -- ---------------------------------------------------------------------
 INSERT INTO users (username, email, password_hash, profile_photo_url, created_at) VALUES ('ava_wears', 'ava@seed.test', '$2b$10$wLK9Cw1xJZ7iw6Njk97fwO4DNiuEOYWzDiWcLDo7IUpVR/HnKxpei', 'https://placehold.co/300x300/8E6C8A/FFFFFF/png?text=A', DATE_SUB(NOW(), INTERVAL 420 DAY));
 SET @u_0 = LAST_INSERT_ID();
-INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, auto_list_enabled, auto_list_after_days) VALUES (@u_0, '12 Bleecker St', 'New York', 'NY', '10012', 'USA', TRUE, 30);
+INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, reminder_after_days) VALUES (@u_0, '12 Bleecker St', 'New York', 'NY', '10012', 'USA', 30);
 
 INSERT INTO users (username, email, password_hash, profile_photo_url, created_at) VALUES ('ben.thrifts', 'ben@seed.test', '$2b$10$wLK9Cw1xJZ7iw6Njk97fwO4DNiuEOYWzDiWcLDo7IUpVR/HnKxpei', 'https://placehold.co/300x300/4A6B8A/FFFFFF/png?text=B', DATE_SUB(NOW(), INTERVAL 410 DAY));
 SET @u_1 = LAST_INSERT_ID();
-INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, auto_list_enabled, auto_list_after_days) VALUES (@u_1, '480 Court St', 'Brooklyn', 'NY', '11231', 'USA', TRUE, 14);
+INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, reminder_after_days) VALUES (@u_1, '480 Court St', 'Brooklyn', 'NY', '11231', 'USA', 14);
 
 INSERT INTO users (username, email, password_hash, profile_photo_url, created_at) VALUES ('chloe_closet', 'chloe@seed.test', '$2b$10$wLK9Cw1xJZ7iw6Njk97fwO4DNiuEOYWzDiWcLDo7IUpVR/HnKxpei', 'https://placehold.co/300x300/B5654A/FFFFFF/png?text=C', DATE_SUB(NOW(), INTERVAL 400 DAY));
 SET @u_2 = LAST_INSERT_ID();
-INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, auto_list_enabled, auto_list_after_days) VALUES (@u_2, '77 Elm St', 'Jersey City', 'NJ', '07302', 'USA', FALSE, 30);
+INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, reminder_after_days) VALUES (@u_2, '77 Elm St', 'Jersey City', 'NJ', '07302', 'USA', 30);
 
 INSERT INTO users (username, email, password_hash, profile_photo_url, created_at) VALUES ('dev_denim', 'dev@seed.test', '$2b$10$wLK9Cw1xJZ7iw6Njk97fwO4DNiuEOYWzDiWcLDo7IUpVR/HnKxpei', 'https://placehold.co/300x300/3B5B7A/FFFFFF/png?text=D', DATE_SUB(NOW(), INTERVAL 390 DAY));
 SET @u_3 = LAST_INSERT_ID();
-INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, auto_list_enabled, auto_list_after_days) VALUES (@u_3, '301 W 110th St', 'New York', 'NY', '10026', 'USA', TRUE, 21);
+INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, reminder_after_days) VALUES (@u_3, '301 W 110th St', 'New York', 'NY', '10026', 'USA', 21);
 
 INSERT INTO users (username, email, password_hash, profile_photo_url, created_at) VALUES ('ella.vintage', 'ella@seed.test', '$2b$10$wLK9Cw1xJZ7iw6Njk97fwO4DNiuEOYWzDiWcLDo7IUpVR/HnKxpei', 'https://placehold.co/300x300/A08850/FFFFFF/png?text=E', DATE_SUB(NOW(), INTERVAL 380 DAY));
 SET @u_4 = LAST_INSERT_ID();
-INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, auto_list_enabled, auto_list_after_days) VALUES (@u_4, '9 Grove St', 'Hoboken', 'NJ', '07030', 'USA', TRUE, 30);
+INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, reminder_after_days) VALUES (@u_4, '9 Grove St', 'Hoboken', 'NJ', '07030', 'USA', 30);
 
 INSERT INTO users (username, email, password_hash, profile_photo_url, created_at) VALUES ('finn_fits', 'finn@seed.test', '$2b$10$wLK9Cw1xJZ7iw6Njk97fwO4DNiuEOYWzDiWcLDo7IUpVR/HnKxpei', 'https://placehold.co/300x300/556B4F/FFFFFF/png?text=F', DATE_SUB(NOW(), INTERVAL 370 DAY));
 SET @u_5 = LAST_INSERT_ID();
-INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, auto_list_enabled, auto_list_after_days) VALUES (@u_5, '55 Water St', 'Brooklyn', 'NY', '11201', 'USA', FALSE, 30);
+INSERT INTO user_settings (user_id, address_line1, city, state, postal_code, country, reminder_after_days) VALUES (@u_5, '55 Water St', 'Brooklyn', 'NY', '11201', 'USA', 45);
 
 -- ---------------------------------------------------------------------
 -- 3. Follows (one-directional)
@@ -161,6 +161,27 @@ INSERT INTO item_images (item_id, image_url, sort_order) VALUES (@i_23, 'https:/
 INSERT INTO items (user_id, item_name, brand, category, color, size, notes, purchase_price, acquired_at, created_at) VALUES (@u_5, 'Oversized Band Tee', NULL, 'tops', 'black', 'L', 'Thrifted', 7.00, DATE_SUB(NOW(), INTERVAL 50 DAY), DATE_SUB(NOW(), INTERVAL 50 DAY));
 SET @i_24 = LAST_INSERT_ID();
 INSERT INTO item_images (item_id, image_url, sort_order) VALUES (@i_24, 'https://placehold.co/600x600/333333/FFFFFF/png?text=Oversized+Band+Tee', 0);
+INSERT INTO items (user_id, item_name, brand, category, color, size, notes, purchase_price, acquired_at, created_at) VALUES (@u_0, 'Black Slip Dress', 'Aritzia', 'dresses', 'black', 'S', NULL, 68.00, DATE_SUB(NOW(), INTERVAL 240 DAY), DATE_SUB(NOW(), INTERVAL 240 DAY));
+SET @i_25 = LAST_INSERT_ID();
+INSERT INTO item_images (item_id, image_url, sort_order) VALUES (@i_25, 'https://placehold.co/600x600/1E1E1E/FFFFFF/png?text=Black+Slip+Dress', 0);
+INSERT INTO items (user_id, item_name, brand, category, color, size, notes, purchase_price, acquired_at, created_at) VALUES (@u_0, 'Denim Shorts', 'Levi''s', 'bottoms', 'blue', '27', 'Too small now', 40.00, DATE_SUB(NOW(), INTERVAL 300 DAY), DATE_SUB(NOW(), INTERVAL 300 DAY));
+SET @i_26 = LAST_INSERT_ID();
+INSERT INTO item_images (item_id, image_url, sort_order) VALUES (@i_26, 'https://placehold.co/600x600/7D9CC0/FFFFFF/png?text=Denim+Shorts', 0);
+INSERT INTO items (user_id, item_name, brand, category, color, size, notes, purchase_price, acquired_at, created_at) VALUES (@u_1, 'Corduroy Jacket', NULL, 'outerwear', 'brown', 'L', 'Thrifted', 30.00, DATE_SUB(NOW(), INTERVAL 200 DAY), DATE_SUB(NOW(), INTERVAL 200 DAY));
+SET @i_27 = LAST_INSERT_ID();
+INSERT INTO item_images (item_id, image_url, sort_order) VALUES (@i_27, 'https://placehold.co/600x600/6B4A2E/FFFFFF/png?text=Corduroy+Jacket', 0);
+INSERT INTO items (user_id, item_name, brand, category, color, size, notes, purchase_price, acquired_at, created_at) VALUES (@u_2, 'Satin Midi Skirt', 'Zara', 'bottoms', 'green', 'S', NULL, 35.00, DATE_SUB(NOW(), INTERVAL 150 DAY), DATE_SUB(NOW(), INTERVAL 150 DAY));
+SET @i_28 = LAST_INSERT_ID();
+INSERT INTO item_images (item_id, image_url, sort_order) VALUES (@i_28, 'https://placehold.co/600x600/3E6B4F/FFFFFF/png?text=Satin+Midi+Skirt', 0);
+INSERT INTO items (user_id, item_name, brand, category, color, size, notes, purchase_price, acquired_at, created_at) VALUES (@u_3, 'Wool Overcoat', NULL, 'outerwear', 'grey', 'M', 'Needs dry cleaning', 120.00, DATE_SUB(NOW(), INTERVAL 330 DAY), DATE_SUB(NOW(), INTERVAL 330 DAY));
+SET @i_29 = LAST_INSERT_ID();
+INSERT INTO item_images (item_id, image_url, sort_order) VALUES (@i_29, 'https://placehold.co/600x600/5A5A5A/FFFFFF/png?text=Wool+Overcoat', 0);
+INSERT INTO items (user_id, item_name, brand, category, color, size, notes, purchase_price, acquired_at, created_at) VALUES (@u_4, 'Silk Scarf', NULL, 'accessories', 'red', 'OS', NULL, 20.00, DATE_SUB(NOW(), INTERVAL 180 DAY), DATE_SUB(NOW(), INTERVAL 180 DAY));
+SET @i_30 = LAST_INSERT_ID();
+INSERT INTO item_images (item_id, image_url, sort_order) VALUES (@i_30, 'https://placehold.co/600x600/9C2F3A/FFFFFF/png?text=Silk+Scarf', 0);
+INSERT INTO items (user_id, item_name, brand, category, color, size, notes, purchase_price, acquired_at, created_at) VALUES (@u_5, 'Graphic Hoodie', 'Champion', 'tops', 'green', 'L', NULL, 50.00, DATE_SUB(NOW(), INTERVAL 260 DAY), DATE_SUB(NOW(), INTERVAL 260 DAY));
+SET @i_31 = LAST_INSERT_ID();
+INSERT INTO item_images (item_id, image_url, sort_order) VALUES (@i_31, 'https://placehold.co/600x600/2F5D3A/FFFFFF/png?text=Graphic+Hoodie', 0);
 
 -- ---------------------------------------------------------------------
 -- 5. Tags
@@ -205,7 +226,15 @@ UNION ALL SELECT @i_21, tag_id FROM tags WHERE tag_name = 'outdoors'
 UNION ALL SELECT @i_21, tag_id FROM tags WHERE tag_name = 'cozy'
 UNION ALL SELECT @i_22, tag_id FROM tags WHERE tag_name = 'workwear'
 UNION ALL SELECT @i_23, tag_id FROM tags WHERE tag_name = 'basics'
-UNION ALL SELECT @i_24, tag_id FROM tags WHERE tag_name = 'vintage';
+UNION ALL SELECT @i_24, tag_id FROM tags WHERE tag_name = 'vintage'
+UNION ALL SELECT @i_25, tag_id FROM tags WHERE tag_name = 'going out'
+UNION ALL SELECT @i_26, tag_id FROM tags WHERE tag_name = 'denim'
+UNION ALL SELECT @i_26, tag_id FROM tags WHERE tag_name = 'summer'
+UNION ALL SELECT @i_27, tag_id FROM tags WHERE tag_name = 'vintage'
+UNION ALL SELECT @i_28, tag_id FROM tags WHERE tag_name = 'going out'
+UNION ALL SELECT @i_29, tag_id FROM tags WHERE tag_name = 'workwear'
+UNION ALL SELECT @i_30, tag_id FROM tags WHERE tag_name = 'vintage'
+UNION ALL SELECT @i_31, tag_id FROM tags WHERE tag_name = 'cozy';
 
 -- ---------------------------------------------------------------------
 -- 6. Outfits, their tagged items, and posts
@@ -342,6 +371,26 @@ INSERT INTO outfit_items (outfit_id, item_id) VALUES (@o_23, @i_22), (@o_23, @i_
 INSERT INTO posts (outfit_id, caption, created_at) VALUES (@o_23, 'new chinos', DATE_SUB(NOW(), INTERVAL 21 DAY));
 SET @p_23 = LAST_INSERT_ID();
 
+INSERT INTO outfits (user_id, photo_url, worn_on, created_at) VALUES (@u_0, 'https://placehold.co/600x800/EEEEEE/555555/png?text=ava+outfit+25', DATE_SUB(CURDATE(), INTERVAL 70 DAY), DATE_SUB(NOW(), INTERVAL 70 DAY));
+SET @o_24 = LAST_INSERT_ID();
+INSERT INTO outfit_items (outfit_id, item_id) VALUES (@o_24, @i_25);
+
+INSERT INTO outfits (user_id, photo_url, worn_on, created_at) VALUES (@u_1, 'https://placehold.co/600x800/EEEEEE/555555/png?text=ben+outfit+26', DATE_SUB(CURDATE(), INTERVAL 40 DAY), DATE_SUB(NOW(), INTERVAL 40 DAY));
+SET @o_25 = LAST_INSERT_ID();
+INSERT INTO outfit_items (outfit_id, item_id) VALUES (@o_25, @i_27), (@o_25, @i_5);
+
+INSERT INTO outfits (user_id, photo_url, worn_on, created_at) VALUES (@u_2, 'https://placehold.co/600x800/EEEEEE/555555/png?text=chloe+outfit+27', DATE_SUB(CURDATE(), INTERVAL 50 DAY), DATE_SUB(NOW(), INTERVAL 50 DAY));
+SET @o_26 = LAST_INSERT_ID();
+INSERT INTO outfit_items (outfit_id, item_id) VALUES (@o_26, @i_28), (@o_26, @i_9);
+
+INSERT INTO outfits (user_id, photo_url, worn_on, created_at) VALUES (@u_4, 'https://placehold.co/600x800/EEEEEE/555555/png?text=ella+outfit+28', DATE_SUB(CURDATE(), INTERVAL 90 DAY), DATE_SUB(NOW(), INTERVAL 90 DAY));
+SET @o_27 = LAST_INSERT_ID();
+INSERT INTO outfit_items (outfit_id, item_id) VALUES (@o_27, @i_30), (@o_27, @i_17);
+
+INSERT INTO outfits (user_id, photo_url, worn_on, created_at) VALUES (@u_5, 'https://placehold.co/600x800/EEEEEE/555555/png?text=finn+outfit+29', DATE_SUB(CURDATE(), INTERVAL 60 DAY), DATE_SUB(NOW(), INTERVAL 60 DAY));
+SET @o_28 = LAST_INSERT_ID();
+INSERT INTO outfit_items (outfit_id, item_id) VALUES (@o_28, @i_31), (@o_28, @i_22);
+
 -- ---------------------------------------------------------------------
 -- 7. Likes and saves (from people who follow the post's author)
 -- ---------------------------------------------------------------------
@@ -417,34 +466,34 @@ INSERT INTO post_saves (user_id, post_id, created_at) VALUES
 --    Purchases go through the real purchase_listing procedure, so the
 --    transactions, ownership changes and notifications are all genuine.
 -- ---------------------------------------------------------------------
-INSERT INTO listings (item_id, user_id, price, listed_at) VALUES (@i_3, @u_0, 12.00, DATE_SUB(NOW(), INTERVAL 5 DAY));
+INSERT INTO listings (item_id, user_id, price, source, listed_at) VALUES (@i_3, @u_0, 12.00, 'closet', DATE_SUB(NOW(), INTERVAL 5 DAY));
 SET @l_0 = LAST_INSERT_ID();
 
-INSERT INTO listings (item_id, user_id, price, listed_at) VALUES (@i_7, @u_1, 55.00, DATE_SUB(NOW(), INTERVAL 3 DAY));
+INSERT INTO listings (item_id, user_id, price, source, listed_at) VALUES (@i_7, @u_1, 55.00, 'manual', DATE_SUB(NOW(), INTERVAL 3 DAY));
 SET @l_1 = LAST_INSERT_ID();
 
-INSERT INTO listings (item_id, user_id, price, listed_at) VALUES (@i_12, @u_2, 30.00, DATE_SUB(NOW(), INTERVAL 8 DAY));
+INSERT INTO listings (item_id, user_id, price, source, listed_at) VALUES (@i_12, @u_2, 30.00, 'manual', DATE_SUB(NOW(), INTERVAL 8 DAY));
 SET @l_2 = LAST_INSERT_ID();
 
-INSERT INTO listings (item_id, user_id, price, listed_at) VALUES (@i_14, @u_3, 45.00, DATE_SUB(NOW(), INTERVAL 2 DAY));
+INSERT INTO listings (item_id, user_id, price, source, listed_at) VALUES (@i_14, @u_3, 45.00, 'manual', DATE_SUB(NOW(), INTERVAL 2 DAY));
 SET @l_3 = LAST_INSERT_ID();
 
-INSERT INTO listings (item_id, user_id, price, listed_at) VALUES (@i_19, @u_4, 90.00, DATE_SUB(NOW(), INTERVAL 10 DAY));
+INSERT INTO listings (item_id, user_id, price, source, listed_at) VALUES (@i_19, @u_4, 90.00, 'manual', DATE_SUB(NOW(), INTERVAL 10 DAY));
 SET @l_4 = LAST_INSERT_ID();
 
-INSERT INTO listings (item_id, user_id, price, listed_at) VALUES (@i_21, @u_5, 50.00, DATE_SUB(NOW(), INTERVAL 6 DAY));
+INSERT INTO listings (item_id, user_id, price, source, listed_at) VALUES (@i_21, @u_5, 50.00, 'manual', DATE_SUB(NOW(), INTERVAL 6 DAY));
 SET @l_5 = LAST_INSERT_ID();
 CALL purchase_listing(@l_5, @u_3);
 
-INSERT INTO listings (item_id, user_id, price, listed_at) VALUES (@i_11, @u_2, 6.00, DATE_SUB(NOW(), INTERVAL 4 DAY));
+INSERT INTO listings (item_id, user_id, price, source, listed_at) VALUES (@i_11, @u_2, 6.00, 'manual', DATE_SUB(NOW(), INTERVAL 4 DAY));
 SET @l_6 = LAST_INSERT_ID();
 CALL purchase_listing(@l_6, @u_4);
 
-INSERT INTO listings (item_id, user_id, price, listed_at) VALUES (@i_18, @u_4, 30.00, DATE_SUB(NOW(), INTERVAL 7 DAY));
+INSERT INTO listings (item_id, user_id, price, source, listed_at) VALUES (@i_18, @u_4, 30.00, 'manual', DATE_SUB(NOW(), INTERVAL 7 DAY));
 SET @l_7 = LAST_INSERT_ID();
 CALL purchase_listing(@l_7, @u_0);
 
-INSERT INTO listings (item_id, user_id, price, listed_at) VALUES (@i_6, @u_1, 5.00, DATE_SUB(NOW(), INTERVAL 9 DAY));
+INSERT INTO listings (item_id, user_id, price, source, listed_at) VALUES (@i_6, @u_1, 5.00, 'manual', DATE_SUB(NOW(), INTERVAL 9 DAY));
 SET @l_8 = LAST_INSERT_ID();
 UPDATE listings SET status = 'cancelled' WHERE listing_id = @l_8;
 
@@ -479,8 +528,8 @@ FROM item_wear_stats s JOIN users u ON u.user_id = s.user_id
 WHERE u.username = 'ava_wears'
 ORDER BY s.cost_per_wear;
 
--- Bottom of the Closet for everyone with auto-listing on
-SELECT u.username, b.item_name, b.days_since_worn, b.days_until_auto_list
+-- Bottom of the Closet for every seed user
+SELECT u.username, b.item_name, b.days_since_worn, b.reminder_after_days, b.suggested_price
 FROM bottom_of_closet b JOIN users u ON u.user_id = b.user_id
 WHERE u.email LIKE '%@seed.test'
-ORDER BY b.days_until_auto_list;
+ORDER BY u.username, b.days_since_worn DESC;
