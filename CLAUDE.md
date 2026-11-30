@@ -10,7 +10,7 @@ A school project for a database design class: a wardrobe app where users log the
 - `api/src/routes/` one file per feature (`auth`, `items`, `outfits`, `feed`, `listings`, `users`), mounted in `api/src/index.js`
 - `mobile/` Expo app (Expo Router, JavaScript `.jsx` files), run in Expo Go. `mobile/AGENTS.md` has Expo-specific rules.
 - `mobile/src/app/` screens only (Expo Router treats every file here as a route); `mobile/src/components/` shared UI (`AppHeader`, `TagSheet`); `mobile/src/lib/` helpers (`api.js`, `upload.js`, `dates.js`)
-- `projectsampledata/` `seed.sql` (six `@seed.test` users: 32 items, 29 outfits), `maggie_setup.sql` (test user `maggie@test.com`, run after the seed), and the class deliverable query files (`outfit_queries.sql`, `community_queries.sql`, `stats_queries.sql`), which document expected results against the seed data. `migrate_closet_reminders.sql` and `add_closet_items.sql` are only for databases created before the reminders change; the shared database has already had both.
+- `projectsampledata/` `seed.sql` (six `@seed.test` users: 32 items, 29 outfits), `maggie_setup.sql` (test user `maggie@test.com`, run after the seed), and the class deliverable query files (`outfit_queries.sql`, `community_queries.sql`, `stats_queries.sql`, `marketplace_queries.sql`), which document expected results against the seed data. `migrate_closet_reminders.sql` and `add_closet_items.sql` are only for databases created before the reminders change; the shared database has already had both.
 - `projectguides/` how-to guides for the team: `AddQueriesToAPI.md`, `SettingUpYourOwnTestDatabase.md` (for the teammate without a seat on the shared Railway project)
 
 ## Commands
