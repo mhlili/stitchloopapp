@@ -63,7 +63,8 @@ export default function Home() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>Outfit of the Day</Text>
+        {/* The post's caption once one is saved in the post editor */}
+        <Text style={styles.title}>{outfit?.caption || 'Outfit of the Day'}</Text>
         <Pressable onPress={editOutfit} hitSlop={10} accessibilityLabel="Edit outfit post">
           <Ionicons name="create-outline" size={22} color="#000" />
         </Pressable>
