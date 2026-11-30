@@ -402,6 +402,16 @@ INSERT INTO post_saves (user_id, post_id, created_at) VALUES
     (@u_3, @p_23, DATE_SUB(NOW(), INTERVAL 20 DAY)),
     (@u_4, @p_23, DATE_SUB(NOW(), INTERVAL 20 DAY));
 
+-- Community: extra saves so the resale-candidate query has a clear result.
+-- ava's Flower Print Dress (worn twice) gets saved by most of her followers.
+-- Saves on 'windy one' hit her Beige Windbreaker (already listed, so the
+-- query skips it) and her Green Cargo Pants (worn 3 times, also skipped).
+INSERT INTO post_saves (user_id, post_id, created_at) VALUES
+    (@u_1, @p_1, DATE_SUB(NOW(), INTERVAL 9 DAY)),
+    (@u_4, @p_1, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+    (@u_1, @p_4, DATE_SUB(NOW(), INTERVAL 94 DAY)),
+    (@u_3, @p_4, DATE_SUB(NOW(), INTERVAL 90 DAY));
+
 -- ---------------------------------------------------------------------
 -- 8. Listings and purchases
 --    Purchases go through the real purchase_listing procedure, so the
