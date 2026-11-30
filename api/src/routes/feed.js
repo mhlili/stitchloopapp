@@ -28,16 +28,26 @@ router.get('/feed', async (req, res) => {
   res.json(rows);
 });
 
-// GET /posts/:id/items  -> the items tagged in a post's outfit, and whether each is for sale
-router.get('/posts/:id/items', async (req, res) => {
+// Paste into api/src/routes/feed.js, right ABOVE the
+// "// GET /posts/:id/items" route.
+
+// GET /posts  -> every post, newest first (the Community "All" tab)
+router.get('/posts', async (req, res) => {
   const [rows] = await pool.query(
-    `SELECT i.item_id, i.item_name, l.listing_id, l.price
+    `SELECT p.post_id, p.caption, p.created_at,
+            o.outfit_id, o.photo_url, o.worn_on,
+            u.user_id, u.username, u.profile_photo_url,
+            (SELECT COUNT(*) FROM post_likes pl WHERE pl.post_id = p.post_id) AS like_count,
+            EXISTS (SELECT 1 FROM post_likes pl
+                     WHERE pl.post_id = p.post_id AND pl.user_id = ?) AS liked_by_me,
+            EXISTS (SELECT 1 FROM post_saves ps
+                     WHERE ps.post_id = p.post_id AND ps.user_id = ?) AS saved_by_me
      FROM posts p
-     JOIN outfit_items oi ON oi.outfit_id = p.outfit_id
-     JOIN items i         ON i.item_id = oi.item_id
-     LEFT JOIN listings l ON l.item_id = i.item_id AND l.status = 'active'
-     WHERE p.post_id = ?`,
-    [req.params.id]
+     JOIN outfits o ON o.outfit_id = p.outfit_id
+     JOIN users u   ON u.user_id = o.user_id
+     ORDER BY p.created_at DESC
+     LIMIT 50`,
+    [req.userId, req.userId]
   );
   res.json(rows);
 });
