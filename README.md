@@ -8,13 +8,20 @@ This guide gets you from a fresh clone to a working setup, then walks through a 
 
 ```
 Phone (Expo Go)  →  Express API  →  MySQL database on Railway
-                    (api/ folder)    (shared by the whole team)
+      │             (api/ folder)    (shared by the whole team)
+      └──→  Cloudinary (photos)
 ```
 
 - `api/` is the Express server. It runs on your laptop during development.
 - `mobile/` is the Expo app. It runs on your phone through the Expo Go app.
 - The database lives on Railway. There is **one shared database** for the whole team, so you don't create your own Railway project.
 - Your laptop reaches the database through a tunnel opened by the Railway CLI. The database has no public address, which keeps it private and avoids extra charges.
+- Photos upload straight from the phone to Cloudinary. The database only stores each photo's URL.
+
+Other folders:
+
+- `projectsampledata/`: `seed.sql` (fake users and data for testing) and the query files for the class deliverable (`outfit_queries.sql`, `community_queries.sql`).
+- `projectguides/`: how-to guides, such as adding a new query to the API (`AddQueriesToAPI.md`).
 
 ## What to install first
 
@@ -34,6 +41,7 @@ You also need a Railway account. The invite link was already sent, but here it i
 ## Setup (one time)
 
 ### 1. Clone and install
+
 Clone the Github repo however you know how to. Then make sure to run npm install in the api folder and the mobile folder of the repo to get all the necessary packages.
 
 ```bash
@@ -47,6 +55,7 @@ cd mobile && npm install && cd ..
 Run `npm install` inside each folder. Running it from the repo root installs nothing useful.
 
 ### 2. Link the Railway CLI to our project
+
 MAKE SURE YOU'VE JOINED THE PROJECT WITH THE INVITE LINK
 
 From the repo root:
@@ -80,9 +89,14 @@ PORT=3000
 
 ```
 EXPO_PUBLIC_API_URL=http://YOUR-LAPTOP-IP:3000
+EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME=ask-a-teammate
+EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET=ask-a-teammate
 ```
 
-Find your laptop's IP with `ipconfig getifaddr en0` (Mac). Use that number, never `localhost`, because `localhost` on your phone means the phone itself.
+- Find your laptop's IP with `ipconfig getifaddr en0` (Mac). Use that number, never `localhost`, because `localhost` on your phone means the phone itself.
+- The two Cloudinary values are needed for adding photos (for example, today's outfit on the home screen). Without them, uploads fail with "Cloudinary is not set up". The upload preset must be an **unsigned** preset. These values are currently in the CS3200 notes doc under IMPORTANT.
+- If the Cloudinary values don't work, check in before creating a new account with the unsigned upload preset.
+- Everything in `mobile/.env` is bundled into the app, so never put a secret (like `JWT_SECRET`) in it.
 
 Never commit either `.env` file. Run `git status` before committing and make sure no `.env` appears. It should currently be configured to ignore .env in git commits.
 
@@ -129,6 +143,14 @@ With the tunnel open, create a new connection in Workbench:
 - Default Schema: `railway`
 
 Workbench will warn that the server version (8.4) is newer than it was tested with. Click **Continue Anyway**; everything we need works fine.
+
+## Sample data
+
+`projectsampledata/seed.sql` adds six fake users with wardrobes, outfits, posts, follows and listings. Run it in Workbench (with the tunnel open) after the schema exists.
+
+- Every seed user logs in with password `pass123`: `ava@seed.test`, `ben@seed.test`, `chloe@seed.test`, `dev@seed.test`, `ella@seed.test`, `finn@seed.test`.
+- It's safe to re-run. It only deletes and recreates the `@seed.test` users and their data, so teammates' test data is left alone.
+- The query files in `projectsampledata/` expect the seed data to be loaded; their expected results are written next to each query.
 
 ## Testing that everything works
 
@@ -208,7 +230,7 @@ Open Safari (or Chrome) on your phone and go to `http://YOUR-LAPTOP-IP:3000/heal
 ### Step 6: Buy the item in the app
 
 1. In the app, log in as **`yourname_buyer@test.com`**.
-2. Open the community tab (the people icon).
+2. Open the Community tab (the people icon), then choose **Transactions** at the top. (**All** and **Friends** show outfit posts.)
 3. Your test item should appear. Tap it and confirm the purchase.
 
 The market hides your own listings, so if you log in as the seller, the item won't show. That's intentional.
@@ -248,11 +270,15 @@ If all eight steps pass, your setup is fully working.
 
 **API says "Server error"**: the real error is printed in Terminal 2. Most often, the tunnel was closed.
 
-**App shows "Could not load the market"**: the phone can't reach the API. Check that the tunnel and API are running, that `mobile/.env` has your current laptop IP (it can change when you switch networks), that you restarted Expo after editing it, and that Step 5 passes.
+**App shows "Could not load this tab" (or any "Network request failed")**: the phone can't reach the API. Check that the tunnel and API are running, that `mobile/.env` has your current laptop IP (it can change when you switch networks), that you restarted Expo after editing it, and that Step 5 passes.
 
 **Your IP starts with `100.64`**: some campus and apartment networks use these addresses and block phone-to-laptop connections. Use a hotspot or another Wi-Fi network.
 
-**Market is empty when it shouldn't be**: you're probably logged in as the item's owner. Check in Workbench that the listing's `user_id` is a different user, and that its `status` is `active`.
+**"Something this refers to does not exist" right after logging in worked before**: your saved login belongs to a user that was deleted, usually because someone re-ran `api/schema.sql`. Log out in the Account tab, then register again (or log in as a seed user after re-running `seed.sql`).
+
+**"Cloudinary is not set up"**: add the two Cloudinary values to `mobile/.env`, then restart Expo.
+
+**Transactions tab is empty when it shouldn't be**: you're probably logged in as the item's owner. Check in Workbench that the listing's `user_id` is a different user, and that its `status` is `active`.
 
 ## Working on a shared database
 
@@ -260,7 +286,8 @@ Everyone's test data lands in the same database, so:
 
 - Use your own name in test usernames and emails.
 - Don't delete or edit other people's test data.
-- **Don't re-run `api/schema.sql` without telling the team.** It drops and recreates every table, which wipes everyone's data.
+- **Don't re-run `api/schema.sql` without telling the team.** It drops and recreates every table, which wipes everyone's data. Afterwards, everyone needs to log out and register again, and someone should re-run `projectsampledata/seed.sql`.
+- `seed.sql` is safe to re-run at any time; it only touches the `@seed.test` users.
 - If you change the schema, update `api/schema.sql` in the repo so it stays the single source of truth, and tell the team before running it.
 
 To remove your own bad test data, delete listings before items (MySQL won't delete an item that still has a listing):
