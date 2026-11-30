@@ -5,21 +5,41 @@ import { requireAuth } from '../middleware/auth.js';
 const router = Router();
 router.use(requireAuth);
 
-// GET /users/me/stats  -> the Stats screen
+// GET /users/me/stats?month=YYYY-MM  -> the Stats screen
+// Cost per wear covers the whole wardrobe, all time, so it's the same for every month.
+// Items sold and bought are counted for the chosen month (default: this month).
 router.get('/me/stats', async (req, res) => {
-  const [[cpw]] = await pool.query(
-    `SELECT ROUND(AVG(cost_per_wear), 2) AS avg_cost_per_wear
+  const now = new Date();
+  const month = req.query.month
+    ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return res.status(400).json({ error: 'month must look like 2026-11' });
+  }
+  const monthStart = `${month}-01`;
+
+  // Whole-wardrobe cost per wear: total spent / total wears.
+  // Items with no purchase price are left out of both totals.
+  const [[wardrobe]] = await pool.query(
+    `SELECT ROUND(SUM(purchase_price) / NULLIF(SUM(wear_count), 0), 2) AS cost_per_wear,
+            COALESCE(SUM(purchase_price), 0) AS total_spent,
+            COALESCE(SUM(wear_count), 0)     AS total_wears
      FROM item_wear_stats
-     WHERE user_id = ? AND cost_per_wear IS NOT NULL`,
+     WHERE user_id = ? AND purchase_price IS NOT NULL`,
     [req.userId]
   );
-  const [[sold]] = await pool.query(
-    `SELECT COUNT(*) AS items_sold
+
+  // One pass over this user's transactions in the month counts both sides
+  const [[counts]] = await pool.query(
+    `SELECT COALESCE(SUM(seller_id = ?), 0) AS items_sold,
+            COALESCE(SUM(buyer_id = ?), 0)  AS items_bought
      FROM transactions
-     WHERE seller_id = ? AND purchased_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')`,
-    [req.userId]
+     WHERE (seller_id = ? OR buyer_id = ?)
+       AND purchased_at >= DATE(?)
+       AND purchased_at <  DATE(?) + INTERVAL 1 MONTH`,
+    [req.userId, req.userId, req.userId, req.userId, monthStart, monthStart]
   );
-  res.json({ ...cpw, ...sold });
+
+  res.json({ month, ...wardrobe, ...counts });
 });
 
 // GET /users/me/notifications
