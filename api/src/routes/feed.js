@@ -28,9 +28,6 @@ router.get('/feed', async (req, res) => {
   res.json(rows);
 });
 
-// Paste into api/src/routes/feed.js, right ABOVE the
-// "// GET /posts/:id/items" route.
-
 // GET /posts  -> every post, newest first (the Community "All" tab)
 router.get('/posts', async (req, res) => {
   const [rows] = await pool.query(

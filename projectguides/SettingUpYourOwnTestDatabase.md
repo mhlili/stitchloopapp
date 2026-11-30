@@ -113,8 +113,9 @@ From here on, both options work the same way, using the connection details from 
 1. In Workbench, connect to your database. For Option A, use the tunnel's details with the tunnel open; Workbench may warn that MySQL 8.4 is newer than it was tested with, and **Continue Anyway** is fine.
 2. Select your database: in the Schemas panel on the left, double-click `railway` (Option A) or `stitchloop` (Option B) so it shows in bold. If it's missing, right-click the panel and choose **Refresh All**.
 3. Open `api/schema.sql` with **File → Open SQL Script** and run it with the plain lightning bolt, the one that runs the whole script.
-4. Open `api/seed.sql` and run it the same way. It creates 6 test users, 24 items, 24 outfits, listings and a few purchases.
-5. Check that everything loaded:
+4. Open `projectsampledata/seed.sql` and run it the same way. It creates 6 test users, 32 items, 29 outfits, posts, follows, listings and a few purchases, including items each user hasn't worn in a while, so every seed user has something at the bottom of their closet.
+5. Open `projectsampledata/maggie_setup.sql` and run it the same way. It creates the test user `maggie@test.com` (password `pass123`) with a copy of Ava's closet, her own items and outfits, follows, and two purchases. Its last two statements stop with "Listing not found" if you run it a second time; that's expected.
+6. Check that everything loaded:
 
    ```sql
    SHOW FULL TABLES;
@@ -154,7 +155,7 @@ curl -X POST http://localhost:3000/auth/login -H "Content-Type: application/json
   -d '{"email":"ava@seed.test","password":"pass123"}'
 ```
 
-The first returns `{"ok":true}`. The second returns a token, which proves the API can read your database. Every seed user's password is `pass123`.
+The first returns `{"ok":true}`. The second returns a token, which proves the API can read your database. Every seed user's password is `pass123`, and so is Maggie's.
 
 ## Connect the app and test the full chain
 
@@ -174,38 +175,55 @@ Phone (Expo Go)  →  your API on your laptop  →  your database
    Keep the team's Cloudinary values in the same file so photo uploads work.
 3. On your phone, open `http://YOUR-IP:3000/health` in the browser. If it shows `{"ok":true}`, the phone can reach your API. If it never loads, see Troubleshooting.
 4. Start the app with `cd mobile && npx expo start` and scan the QR code. Your phone and laptop must be on the same Wi-Fi.
-5. Log in as `ava@seed.test` with password `pass123`.
+5. Log in as `maggie@test.com` with password `pass123`. Test as Maggie rather than a seed user: re-running `seed.sql` deletes and recreates every `@seed.test` user, including anything you added to them.
 
 Then check that each part reads and writes your database:
 
-- [ ] **Market:** the community tab shows listings from the other seed users.
+- [ ] **Market:** the Community tab's **Transactions** section shows listings from the seed users.
 - [ ] **Purchase:** buying an item removes it from the market. In Workbench, `SELECT * FROM transactions ORDER BY transaction_id DESC LIMIT 1;` shows the new row.
 - [ ] **Outfit:** on the home screen, browse images adds today's outfit photo.
 - [ ] **Tagging:** the edit button opens the post editor, and tagging items and pressing the checkmark saves them.
-- [ ] **History:** the history page lists Ava's past outfits, and see tags shows each outfit's items.
+- [ ] **History:** the history page lists Maggie's past outfits, and see tags shows each outfit's items.
+- [ ] **Stats:** the bar chart icon in the header shows a cost per wear, and items sold and bought this month (one of each for Maggie, in the month you ran `maggie_setup.sql`). Changing the month changes only sold and bought.
+- [ ] **Bottom of the Closet:** the alert icon lists items not worn in 30 days or more. Listing one with **list it** removes it from the page.
 
-Your app has to use your own API, not the team's deployed one. The deployed API is connected to the team's database, so it would never see your data.
+Your app has to use your own API, the one running on your laptop. A teammate's API is connected to the team's database, so it would never see your data.
 
 ## Keeping your copy in sync
 
 `api/schema.sql` in the repo is the source of truth, and every schema change goes into it. When a teammate announces a schema change, apply it to your database too, or routes that rely on it will fail on your setup.
 
 - **For a small change** (a new column, view or table), run just the statement they shared in Workbench, with your database selected.
-- **For anything bigger, or if you're unsure**, pull the latest code with `git pull`, then rerun `schema.sql` followed by `seed.sql`.
+- **For anything bigger, or if you're unsure**, pull the latest code with `git pull`, then rerun `schema.sql`, `seed.sql` and `maggie_setup.sql`, in that order.
 
-Rerunning both is always safe for you. The database is yours alone, so it only wipes your own test data. On the team's shared database, the same step would wipe everyone's data, which is why only the owner of the team project does that, after telling the group.
+Rerunning them is always safe for you. The database is yours alone, so it only wipes your own test data. On the team's shared database, rerunning `schema.sql` would wipe everyone's data, which is why only the owner of the team project does that, after telling the group.
 
-`seed.sql` can also be rerun on its own whenever your test data gets messy. It deletes and recreates only the `@seed.test` users and everything that belongs to them.
+`seed.sql` can also be rerun on its own whenever your test data gets messy. It deletes and recreates only the `@seed.test` users and everything that belongs to them. Maggie isn't deleted, but her follows and purchases go with the seed users, so rerun Parts 5 and 6 of `maggie_setup.sql` afterwards.
+
+### If your copy was set up before the Bottom of the Closet reminders
+
+Databases created before this change still have the old auto-listing columns (`auto_list_enabled`, `auto_list_after_days`), and the warnings page fails on them with `Unknown column 'reminder_after_days'`. Either rebuild your copy as above, or keep your data and run these once, in order:
+
+1. `projectsampledata/migrate_closet_reminders.sql`: converts the schema. Only run it on an old database; on one built from the current `schema.sql` it fails, because the columns it renames don't exist.
+2. `projectsampledata/add_closet_items.sql`: adds the long-unworn items to the existing seed users without deleting anything. Safe to rerun.
+3. `projectsampledata/maggie_setup.sql`, if you don't have Maggie yet.
 
 ### Seeing the team's shared data
 
-Point the app at the team's deployed API instead of your own:
+The team's API isn't deployed yet; everyone runs it on their own laptop. Without a seat on the team's Railway project you can't open the tunnel to the shared database yourself, so the way to see the shared data is through a teammate's API:
 
-```
-EXPO_PUBLIC_API_URL=https://the-team-api.up.railway.app
-```
+1. Ask a teammate who's on the Railway project to start their tunnel and API (Terminals 1 and 2 in the README), and to send you their laptop's IP (`ipconfig getifaddr en0` on a Mac).
+2. Be on the same Wi-Fi as them, then point your app at their API in `mobile/.env`:
 
-Restart Expo after the change. Switch back to your laptop's IP to work on your own data again. Ask a teammate for the deployed URL; you don't need a Railway membership for this.
+   ```
+   EXPO_PUBLIC_API_URL=http://THEIR-LAPTOP-IP:3000
+   ```
+
+3. Restart Expo with `npx expo start -c`, and check `http://THEIR-LAPTOP-IP:3000/health` opens on your phone first.
+
+It only works while their tunnel and API are running. Anything you do in the app this way, like posting or buying, changes the shared database, so log in as your own test user, not a seed user. Switch `EXPO_PUBLIC_API_URL` back to your laptop's IP to work on your own data again.
+
+Once the API is deployed to Railway, you'll be able to use its public URL here instead, with no teammate or shared Wi-Fi needed.
 
 ## Troubleshooting
 
@@ -221,6 +239,8 @@ When the API says "Server error", the real error is printed in the terminal runn
 | `No database selected` in Workbench | Both | Double-click your database in the Schemas panel, then run the script again. |
 | `Table '...' doesn't exist` | Both | `schema.sql` went into a different database than the one in `DATABASE_URL`. Select the right one and rerun it. |
 | Logging in as `ava@seed.test` fails | Both | `seed.sql` hasn't been run on this database. Run it. |
+| Logging in as `maggie@test.com` fails | Both | `maggie_setup.sql` hasn't been run on this database. Run it after `seed.sql`. |
+| `Unknown column 'reminder_after_days'` or `'suggested_price'` | Both | Your copy predates the reminders change. See If your copy was set up before the Bottom of the Closet reminders. |
 | A route works for teammates but fails for you | Both | Your schema is out of date. See Keeping your copy in sync. |
 | The phone can't open `/health` | Both | Check the phone and laptop share a Wi-Fi network and your IP hasn't changed. Allow Node.js through the firewall (Mac: System Settings → Network → Firewall; Windows: allow it on private networks). |
 | Homebrew says `mysql@8.4 is keg-only` | B | Not an error. It only means the `mysql` command isn't on your PATH, and this guide uses Workbench instead. |

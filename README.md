@@ -20,8 +20,12 @@ Phone (Expo Go)  →  Express API  →  MySQL database on Railway
 
 Other folders:
 
-- `projectsampledata/`: `seed.sql` (fake users and data for testing) and the query files for the class deliverable (`outfit_queries.sql`, `community_queries.sql`).
-- `projectguides/`: how-to guides, such as adding a new query to the API (`AddQueriesToAPI.md`).
+- `projectsampledata/`:
+  - `seed.sql`: six fake users and their data, for testing.
+  - `maggie_setup.sql`: the recommended test user, `maggie@test.com`.
+  - `migrate_closet_reminders.sql` and `add_closet_items.sql`: only for databases created before the Bottom of the Closet reminders (see [Sample data](#sample-data)).
+  - Query files for the class deliverable: `outfit_queries.sql`, `community_queries.sql`, `stats_queries.sql`.
+- `projectguides/`: how-to guides, such as adding a new query to the API (`AddQueriesToAPI.md`) and setting up your own copy of the database (`SettingUpYourOwnTestDatabase.md`).
 
 ## What to install first
 
@@ -146,11 +150,24 @@ Workbench will warn that the server version (8.4) is newer than it was tested wi
 
 ## Sample data
 
-`projectsampledata/seed.sql` adds six fake users with wardrobes, outfits, posts, follows and listings. Run it in Workbench (with the tunnel open) after the schema exists.
+**The shared database already has all of this loaded. You don't need to run anything to start working.**
 
-- Every seed user logs in with password `pass123`: `ava@seed.test`, `ben@seed.test`, `chloe@seed.test`, `dev@seed.test`, `ella@seed.test`, `finn@seed.test`.
-- It's safe to re-run. It only deletes and recreates the `@seed.test` users and their data, so teammates' test data is left alone.
-- The query files in `projectsampledata/` expect the seed data to be loaded; their expected results are written next to each query.
+The sample data comes from two files in `projectsampledata/`:
+
+- **`seed.sql`**: six fake users with wardrobes, outfits, posts, follows, listings and a few purchases (32 items and 29 outfits). Every user has something at the bottom of their closet. They all log in with password `pass123`: `ava@seed.test`, `ben@seed.test`, `chloe@seed.test`, `dev@seed.test`, `ella@seed.test`, `finn@seed.test`.
+- **`maggie_setup.sql`**: the test user **`maggie@test.com`** (password `pass123`), with a copy of Ava's closet, her own items and outfits, follows, and two purchases.
+
+**Test as Maggie, not as a seed user.** Re-running `seed.sql` deletes and recreates every `@seed.test` user, including anything you added to them. It never deletes Maggie, because her email doesn't end in `@seed.test`. It does remove her follows and purchases, since they involve seed users; re-run Parts 5 and 6 of `maggie_setup.sql` to put them back.
+
+The query files in `projectsampledata/` expect the seed data to be loaded; their expected results are written next to each query.
+
+**Setting up a new database** (for example your own copy; see `projectguides/SettingUpYourOwnTestDatabase.md`): run these in Workbench, in order:
+
+1. `api/schema.sql`
+2. `projectsampledata/seed.sql`
+3. `projectsampledata/maggie_setup.sql`
+
+**A database created before the Bottom of the Closet reminders** still has the old auto-listing columns. Instead of rebuilding it, you can run `migrate_closet_reminders.sql` once, then `add_closet_items.sql` (adds the long-unworn items without deleting anything), then `maggie_setup.sql`. Don't run the migration on a database built from the current `schema.sql`; it fails there, because the columns it renames don't exist. The shared database has already been migrated.
 
 ## Testing that everything works
 
@@ -258,7 +275,18 @@ curl -X POST http://localhost:3000/listings/LISTING_ID/purchase \
 
 Expected: `{"error":"Listing is no longer available"}`. This comes from the `purchase_listing` stored procedure, so it proves the database itself is protecting the data.
 
-If all eight steps pass, your setup is fully working.
+### Step 9: Stats and Bottom of the Closet
+
+Log in as `maggie@test.com` (password `pass123`). Both pages open from the icons at the top right of the header.
+
+- **Stats** (the bar chart icon): shows Maggie's average cost per wear for her whole wardrobe (total spent ÷ total wears, all time), then items sold and bought for the chosen month. In the month `maggie_setup.sql` was run, she has one of each. Tap the month name to pick one of the last 12 months. The cost per wear shouldn't change when you switch months; only the sold and bought counts do. `projectsampledata/stats_queries.sql` runs the same SQL, so you can check the numbers in Workbench (change its `@user` line to `maggie@test.com`).
+- **Bottom of the Closet** (the alert icon): lists items Maggie hasn't worn in 30 days or more (the default reminder setting), longest-unworn first. Tap **list it** on one, keep or change the suggested price (half what she paid), and confirm. The item disappears from the list, and in Workbench the new listing has `source = 'closet'`:
+
+```sql
+SELECT listing_id, item_id, price, source, status FROM listings ORDER BY listing_id DESC LIMIT 1;
+```
+
+If all nine steps pass, your setup is fully working.
 
 ## Troubleshooting
 
@@ -270,13 +298,21 @@ If all eight steps pass, your setup is fully working.
 
 **API says "Server error"**: the real error is printed in Terminal 2. Most often, the tunnel was closed.
 
-**App shows "Could not load this tab" (or any "Network request failed")**: the phone can't reach the API. Check that the tunnel and API are running, that `mobile/.env` has your current laptop IP (it can change when you switch networks), that you restarted Expo after editing it, and that Step 5 passes.
+**App shows "Could not load this tab" (or any "Network request failed")**: the phone can't reach the API. Check that the tunnel and API are running, that you restarted Expo after editing `mobile/.env`, and that Step 5 passes.
+
+**It worked yesterday and now the app can't reach the API**: your laptop's IP changes when you switch Wi-Fi networks (home, campus, hotspot). Run `ipconfig getifaddr en0` again, update `EXPO_PUBLIC_API_URL` in `mobile/.env`, and restart Expo.
 
 **Your IP starts with `100.64`**: some campus and apartment networks use these addresses and block phone-to-laptop connections. Use a hotspot or another Wi-Fi network.
 
 **"Something this refers to does not exist" right after logging in worked before**: your saved login belongs to a user that was deleted, usually because someone re-ran `api/schema.sql`. Log out in the Account tab, then register again (or log in as a seed user after re-running `seed.sql`).
 
 **"Cloudinary is not set up"**: add the two Cloudinary values to `mobile/.env`, then restart Expo.
+
+**"Could not load the bottom of your closet" (Terminal 2 shows `Unknown column 'reminder_after_days'` or `'suggested_price'`)**: that database was created before the reminders change. See the last paragraph of [Sample data](#sample-data).
+
+**Bottom of the Closet is empty**: everything was worn within the reminder window (30 days unless the user's `user_settings.reminder_after_days` says otherwise), or the old items are already listed. There's no screen for changing the reminder setting yet; change it in Workbench.
+
+**`git stash` lost my `.env` or `node_modules`**: don't use `git stash -a` (`--all`). It also stashes ignored files, which includes your `.env` files and `node_modules`. Use `git stash` (tracked files only) or `git stash -u` (also untracked files, but not ignored ones). If it already happened, `git stash pop` brings them back.
 
 **Transactions tab is empty when it shouldn't be**: you're probably logged in as the item's owner. Check in Workbench that the listing's `user_id` is a different user, and that its `status` is `active`.
 
@@ -286,8 +322,8 @@ Everyone's test data lands in the same database, so:
 
 - Use your own name in test usernames and emails.
 - Don't delete or edit other people's test data.
-- **Don't re-run `api/schema.sql` without telling the team.** It drops and recreates every table, which wipes everyone's data. Afterwards, everyone needs to log out and register again, and someone should re-run `projectsampledata/seed.sql`.
-- `seed.sql` is safe to re-run at any time; it only touches the `@seed.test` users.
+- **Don't re-run `api/schema.sql` without telling the team.** It drops and recreates every table, which wipes everyone's data. Afterwards, everyone needs to log out and register again, and someone should reload the sample data in the order under [Sample data](#sample-data).
+- Re-running `seed.sql` is safe when the seed users' data gets messy. It only resets the `@seed.test` users, so tell the team first if they're testing with them. Afterwards, re-run Parts 5 and 6 of `maggie_setup.sql`.
 - If you change the schema, update `api/schema.sql` in the repo so it stays the single source of truth, and tell the team before running it.
 
 To remove your own bad test data, delete listings before items (MySQL won't delete an item that still has a listing):
