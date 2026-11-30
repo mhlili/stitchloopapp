@@ -4,35 +4,42 @@ A school project for a database design class: a wardrobe app where users log the
 
 ## Repo layout
 
-- `api/` Express 5 REST API (Node, ES modules), deployed on Railway
+- `README.md` team setup guide (tunnel, `.env` files, end-to-end test, troubleshooting). Keep it in sync when setup steps change.
+- `api/` Express 5 REST API (Node, ES modules). Runs on each teammate's laptop during development.
 - `api/schema.sql` the full MySQL 8 schema: tables, triggers, views, the purchase procedure
-- `mobile/` Expo app (Expo Router, JavaScript `.jsx` files), run in Expo Go
-- `mobile/src/app/` screens (Expo Router's routes folder; nothing but routes goes here); `mobile/src/lib/` shared helpers
+- `api/src/routes/` one file per feature (`auth`, `items`, `outfits`, `feed`, `listings`, `users`), mounted in `api/src/index.js`
+- `mobile/` Expo app (Expo Router, JavaScript `.jsx` files), run in Expo Go. `mobile/AGENTS.md` has Expo-specific rules.
+- `mobile/src/app/` screens only (Expo Router treats every file here as a route); `mobile/src/components/` shared UI (`AppHeader`, `TagSheet`); `mobile/src/lib/` helpers (`api.js`, `upload.js`, `dates.js`)
+- `projectsampledata/` `seed.sql` (fake data) and the class deliverable query files (`outfit_queries.sql`, `community_queries.sql`), which document expected results against the seed data
+- `projectguides/` how-to guides for the team, such as `AddQueriesToAPI.md`
 
 ## Commands
 
+- DB tunnel (needed for the API and Workbench): `railway connect MySQL --tunnel-only --port 33061` from the repo root, left running. The database has no public address.
 - API: `cd api && npm install && npm run dev` (port 3000, `node --watch`)
-- App: `cd mobile && npx expo start` (scan the QR code with Expo Go; use `--tunnel` on networks that block device-to-device traffic)
-- Schema: run `api/schema.sql` in MySQL Workbench or the `mysql` CLI against Railway's public connection. It drops and recreates everything, so it's safe to re-run but wipes data. It uses `DELIMITER`, so it can't be run through `mysql2`.
+- App: `cd mobile && npx expo start` (scan the QR code with Expo Go; add `-c` to clear the cache after editing `mobile/.env`)
+- Schema: run `api/schema.sql` in MySQL Workbench through the tunnel (`127.0.0.1:33061`). It uses `DELIMITER`, so it can't be run through `mysql2`. It drops and recreates every table, wiping the whole team's data, so never re-run it without telling the team.
+- Seed data: run `projectsampledata/seed.sql` after the schema. Safe to re-run; it only replaces the `@seed.test` users (password `pass123`).
 
 ## Environment
 
-- `api/.env`: `DATABASE_URL` (Railway `MYSQL_PUBLIC_URL` locally; `${{MySQL.MYSQL_URL}}` private URL on Railway), `JWT_SECRET`, `PORT` (Railway sets it in production)
-- `mobile/.env`: `EXPO_PUBLIC_API_URL` (Railway API domain, or the laptop's LAN IP like `http://192.168.x.x:3000`, never `localhost`), `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME`, `EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET` (unsigned preset)
+- `api/.env`: `DATABASE_URL` (`mysql://root:PASSWORD@127.0.0.1:33061/railway` through the tunnel; the password comes from the tunnel output), `JWT_SECRET` (the same value for the whole team, from the team notes), `PORT`
+- `mobile/.env`: `EXPO_PUBLIC_API_URL` (the laptop's LAN IP like `http://192.168.x.x:3000`, never `localhost`, which is the phone itself in Expo Go), `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME`, `EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET` (unsigned preset). Everything here is bundled into the app, so no secrets.
 - Never commit `.env` files; keep `.env.example` files up to date when adding variables. Restart Expo after editing `mobile/.env`.
 
 ## Architecture
 
-- Phone (Expo Go) -> Express API on Railway -> MySQL on Railway over the private network
+- Phone (Expo Go) -> Express API on a teammate's laptop (same Wi-Fi) -> one shared MySQL database on Railway, reached through the Railway CLI tunnel
 - Images are uploaded from the phone straight to Cloudinary (`mobile/src/lib/upload.js`); only the returned URL is stored in MySQL. Never store image data in the database.
-- Auth: bcryptjs password hashes, JWT in an `Authorization: Bearer` header, token kept in `expo-secure-store`. `requireAuth` middleware sets `req.userId`.
+- Auth: bcryptjs password hashes, JWT in an `Authorization: Bearer` header, token kept in `expo-secure-store` (`localStorage` when running on web). `requireAuth` middleware sets `req.userId` from the token without checking the user still exists, so after a schema reset old logins fail with a foreign key error until the user logs out.
 - The app must keep working in Expo Go: don't add libraries that need custom native code or a development build.
 
 ## API conventions
 
 - Raw SQL with `mysql2/promise` and `?` placeholders only, never string-built queries. No ORM: showing the SQL is the point of the class.
 - Multi-statement writes go through `withTransaction(conn => ...)` in `api/src/db.js`.
-- Express 5 forwards async errors to the handler in `api/src/index.js`, which maps `SQLSTATE 45000` (our triggers and procedure) to 400 with `err.sqlMessage`, `ER_DUP_ENTRY` to 409.
+- Express 5 forwards async errors to the handler in `api/src/index.js`, which maps `SQLSTATE 45000` (our triggers and procedure) to 400 with `err.sqlMessage`, `ER_DUP_ENTRY` to 409, and `ER_NO_REFERENCED_ROW_2` (foreign key points at a missing row) to 400 "Something this refers to does not exist". Anything else is logged and returned as 500.
+- When adding a query, also add a runnable version with expected output to the matching file in `projectsampledata/` (see `projectguides/AddQueriesToAPI.md`).
 - Enforce business rules in the database where reasonable (constraints, triggers), and keep route handlers thin.
 
 ## Data model decisions (keep these unless asked to change them)
@@ -49,6 +56,8 @@ A school project for a database design class: a wardrobe app where users log the
 ## Scope
 
 In scope: accounts, wardrobe (items with photos, tags, notes, purchase price), outfits (one photo + tagged items + date worn), a following feed (one-directional follows), likes and saves, listings and the marketplace, simulated purchases, notifications, the stats screen, Bottom of the Closet.
+
+Still placeholder screens (as of 2026-11-30): `(tabs)/account.jsx` (only the logout button), `(tabs)/wardrobe.jsx`, `stats.jsx`, `warnings.jsx`. Working: login, home (today's outfit), post editor, history, `outfit/[id]`, and the Community tab (All/Friends posts, Transactions for listings and purchases).
 
 Out of scope, don't build unless asked: scrapbook/decorated outfits, offers, trades, donations, mutual follows or friend requests, real payments or storing card numbers, NFC (would need a development build).
 
