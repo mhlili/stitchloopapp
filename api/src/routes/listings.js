@@ -24,14 +24,16 @@ router.get('/', async (req, res) => {
   res.json(rows);
 });
 
-// POST /listings  { item_id, price }
-// trg_listings_owner rejects items I don't own; the unique index rejects double-listing
+// POST /listings  { item_id, price, source? }
+// source: 'manual' (default) or 'closet' when listed from Bottom of the Closet.
+// trg_listings_owner rejects items I don't own; the unique index rejects double-listing;
+// the CHECK constraints reject a price of 0 or less and any other source.
 router.post('/', async (req, res) => {
-  const { item_id, price } = req.body;
+  const { item_id, price, source = 'manual' } = req.body;
   try {
     const [result] = await pool.query(
-      'INSERT INTO listings (item_id, user_id, price) VALUES (?, ?, ?)',
-      [item_id, req.userId, price]
+      'INSERT INTO listings (item_id, user_id, price, source) VALUES (?, ?, ?, ?)',
+      [item_id, req.userId, price, source]
     );
     res.status(201).json({ listing_id: result.insertId });
   } catch (err) {
