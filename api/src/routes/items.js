@@ -22,15 +22,25 @@ router.get('/', async (req, res) => {
   res.json(rows);
 });
 
-// GET /items/bottom-of-closet  -> the warning screen
+// GET /items/bottom-of-closet  -> the warnings page
+// Items I haven't worn in at least my reminder_after_days, longest first,
+// plus that number of days so the page can explain the list (or its absence).
 router.get('/bottom-of-closet', async (req, res) => {
-  const [rows] = await pool.query(
-    `SELECT * FROM bottom_of_closet
-     WHERE user_id = ?
-     ORDER BY days_until_auto_list ASC`,
+  const [[settings]] = await pool.query(
+    `SELECT COALESCE(
+       (SELECT reminder_after_days FROM user_settings WHERE user_id = ?), 30
+     ) AS reminder_after_days`,
     [req.userId]
   );
-  res.json(rows);
+  const [items] = await pool.query(
+    `SELECT item_id, item_name, image_url, purchase_price, wear_count,
+            cost_per_wear, last_worn_on, days_since_worn, suggested_price
+     FROM bottom_of_closet
+     WHERE user_id = ?
+     ORDER BY days_since_worn DESC`,
+    [req.userId]
+  );
+  res.json({ reminder_after_days: settings.reminder_after_days, items });
 });
 
 // POST /items
