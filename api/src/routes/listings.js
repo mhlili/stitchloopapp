@@ -24,6 +24,23 @@ router.get('/', async (req, res) => {
   res.json(rows);
 });
 
+// GET /listings/mine  -> my storefront (my active listings, newest first)
+router.get('/mine', async (req, res) => {
+  const [rows] = await pool.query(
+    `SELECT l.listing_id, l.price, l.source, l.listed_at,
+            i.item_id, i.item_name,
+            (SELECT img.image_url FROM item_images img
+              WHERE img.item_id = i.item_id
+              ORDER BY img.sort_order LIMIT 1) AS image_url
+     FROM listings l
+     JOIN items i ON i.item_id = l.item_id
+     WHERE l.user_id = ? AND l.status = 'active'
+     ORDER BY l.listed_at DESC`,
+    [req.userId]
+  );
+  res.json(rows);
+});
+
 // POST /listings  { item_id, price, source? }
 // source: 'manual' (default) or 'closet' when listed from Bottom of the Closet.
 // trg_listings_owner rejects items I don't own; the unique index rejects double-listing;
