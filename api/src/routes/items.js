@@ -85,6 +85,84 @@ router.get('/:id', async (req, res) => {
   });
 });
 
+// PATCH /items/:id   { item_name, brand, category, color, size, notes, purchase_price }
+// The edit form sends every field, so each column is set directly.
+// An empty field is saved as NULL, so the user can clear brand, notes, etc.
+router.patch('/:id', async (req, res) => {
+  const { item_name, brand, category, color, size, notes, purchase_price } = req.body ?? {};
+
+  // '' or only spaces -> null
+  const clean = (v) => {
+    const t = (v ?? '').toString().trim();
+    return t === '' ? null : t;
+  };
+
+  const name = clean(item_name);
+  if (!name) return res.status(400).json({ error: 'Item name is required' });
+
+  let price = null;
+  if (clean(purchase_price) !== null) {
+    price = Number(purchase_price);
+    if (!Number.isFinite(price) || price < 0) {
+      return res.status(400).json({ error: 'Price must be a number of $0 or more' });
+    }
+  }
+
+  // "AND user_id = ?" means you can only edit your own items
+  const [result] = await pool.query(
+    `UPDATE items
+     SET item_name = ?, brand = ?, category = ?, color = ?, size = ?,
+         notes = ?, purchase_price = ?
+     WHERE item_id = ? AND user_id = ?`,
+    [name, clean(brand), clean(category), clean(color), clean(size),
+     clean(notes), price, req.params.id, req.userId]
+  );
+  // 0 rows means the item doesn't exist or belongs to someone else
+  if (result.affectedRows === 0) return res.status(404).json({ error: 'Item not found' });
+  res.status(204).end();
+});
+
+// PUT /items/:id/tags   { tags: ['vintage', 'summer'] }
+// Replaces all of the item's tags. Several statements, so one transaction:
+// if any of them fails, the item keeps its old tags.
+router.put('/:id/tags', async (req, res) => {
+  if (!Array.isArray(req.body?.tags)) {
+    return res.status(400).json({ error: 'tags must be a list' });
+  }
+  // lowercase, no blanks, no duplicates
+  const names = [...new Set(
+    req.body.tags.map((t) => String(t).trim().toLowerCase()).filter(Boolean)
+  )];
+  if (names.some((n) => n.length > 50)) {
+    return res.status(400).json({ error: 'Tags can be at most 50 characters' });
+  }
+
+  const found = await withTransaction(async (conn) => {
+    // Only the owner can change an item's tags
+    const [[item]] = await conn.query(
+      'SELECT item_id FROM items WHERE item_id = ? AND user_id = ? FOR UPDATE',
+      [req.params.id, req.userId]
+    );
+    if (!item) return false;
+
+    await conn.query('DELETE FROM item_tags WHERE item_id = ?', [req.params.id]);
+
+    for (const name of names) {
+      // Insert the tag if it's new; either way LAST_INSERT_ID() gives us its id
+      const [tag] = await conn.query(
+        `INSERT INTO tags (tag_name) VALUES (?)
+         ON DUPLICATE KEY UPDATE tag_id = LAST_INSERT_ID(tag_id)`,
+        [name]
+      );
+      await conn.query('INSERT INTO item_tags (item_id, tag_id) VALUES (?, ?)', [req.params.id, tag.insertId]);
+    }
+    return true;
+  });
+
+  if (!found) return res.status(404).json({ error: 'Item not found' });
+  res.status(204).end();
+});
+
 // POST /items
 // { item_name, brand, category, color, size, notes, purchase_price, image_urls: [], tags: [] }
 router.post('/', async (req, res) => {

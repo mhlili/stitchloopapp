@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import {
-  View, Text, Image, ScrollView, StyleSheet, Alert, ActivityIndicator,
+  View, Text, Image, ScrollView, Pressable, StyleSheet, Alert, ActivityIndicator,
 } from 'react-native';
-import { useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import AppHeader from '../../components/AppHeader';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/dates';
@@ -106,6 +106,10 @@ export default function ItemDetail() {
               <Text style={styles.notes}>{item.notes}</Text>
             </View>
           ) : null}
+
+          <Pressable style={styles.editButton} onPress={() => router.push(`/edit-item/${id}`)}>
+            <Text style={styles.editText}>edit info</Text>
+          </Pressable>
         </ScrollView>
       )}
     </View>
@@ -138,4 +142,10 @@ const styles = StyleSheet.create({
   tag: { backgroundColor: '#e8dde5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   tagText: { color: PLUM, fontSize: 13 },
   notes: { color: '#333', marginTop: 4 },
+  // same outlined style as the "see tags" button on outfit/[id].jsx
+  editButton: {
+    alignSelf: 'stretch', borderWidth: 2, borderColor: '#555', backgroundColor: '#fff',
+    paddingVertical: 8, alignItems: 'center', marginTop: 24,
+  },
+  editText: { fontSize: 16, fontWeight: '600' },
 });
