@@ -1,9 +1,12 @@
 import { useCallback, useState } from 'react';
 import {
   View, Text, TextInput, ScrollView, Pressable, StyleSheet, Alert, RefreshControl,
+  Image, ActivityIndicator,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { api, clearToken } from '../../lib/api';
+import { pickAndUploadImage } from '../../lib/upload';
 
 const PLUM = '#3b2335';
 
@@ -21,7 +24,7 @@ export default function Account() {
   // Profile state (GET/PATCH /users/me)
   const [user, setUser] = useState(null);
   const [username, setUsername] = useState('');
-  const [photoUrl, setPhotoUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   // Settings state (GET/PATCH /users/me/settings)
   const [address1, setAddress1] = useState('');
@@ -50,7 +53,6 @@ export default function Account() {
 
       setUser(me);
       setUsername(me.username || '');
-      setPhotoUrl(me.profile_photo_url || '');
 
       setAddress1(settings.address_line1 || '');
       setAddress2(settings.address_line2 || '');
@@ -77,10 +79,7 @@ export default function Account() {
     try {
       const updated = await api('/users/me', {
         method: 'PATCH',
-        body: {
-          username: username.trim(),
-          profile_photo_url: photoUrl.trim() || null,
-        },
+        body: { username: username.trim() },
       });
       setUser(updated);
       Alert.alert('Saved', 'Profile updated.');
@@ -88,6 +87,25 @@ export default function Account() {
       Alert.alert('Update failed', err.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  // Tap the profile photo: pick from the library, upload to Cloudinary
+  // (same helper as the post editor), then save the returned URL right away.
+  async function changePhoto() {
+    setUploading(true);
+    try {
+      const url = await pickAndUploadImage();
+      if (!url) return; // cancelled
+      const updated = await api('/users/me', {
+        method: 'PATCH',
+        body: { profile_photo_url: url },
+      });
+      setUser(updated);
+    } catch (err) {
+      Alert.alert('Could not change the photo', err.message);
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -157,8 +175,36 @@ export default function Account() {
         {tab === 'profile' && (
           <>
             <View style={styles.card}>
-              <Text style={styles.handle}>@{user?.username || 'loading'}</Text>
-              <Text style={styles.meta}>{user?.email}</Text>
+              <View style={styles.profileRow}>
+                <Pressable
+                  onPress={changePhoto}
+                  disabled={uploading}
+                  accessibilityLabel="Change profile photo"
+                >
+                  {user?.profile_photo_url ? (
+                    <Image source={{ uri: user.profile_photo_url }} style={styles.avatar} />
+                  ) : (
+                    <View style={[styles.avatar, styles.avatarEmpty]}>
+                      <Text style={styles.avatarInitial}>
+                        {(user?.username || '?')[0].toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                  {uploading && (
+                    <View style={[styles.avatar, styles.avatarOverlay]}>
+                      <ActivityIndicator color="#fff" />
+                    </View>
+                  )}
+                  <View style={styles.cameraBadge}>
+                    <Ionicons name="camera" size={14} color="#fff" />
+                  </View>
+                </Pressable>
+
+                <View style={styles.profileText}>
+                  <Text style={styles.handle}>@{user?.username || 'loading'}</Text>
+                  <Text style={styles.meta}>{user?.email}</Text>
+                </View>
+              </View>
 
               <View style={styles.countRow}>
                 <Pressable style={styles.countBox} onPress={() => setTab('activity')}>
@@ -182,15 +228,6 @@ export default function Account() {
                 onChangeText={setUsername}
                 autoCapitalize="none"
                 placeholder="username"
-              />
-
-              <Text style={styles.label}>Profile Photo URL</Text>
-              <TextInput
-                style={styles.input}
-                value={photoUrl}
-                onChangeText={setPhotoUrl}
-                autoCapitalize="none"
-                placeholder="https://..."
               />
 
               <Pressable style={styles.button} onPress={saveProfile} disabled={saving}>
@@ -311,6 +348,21 @@ const styles = StyleSheet.create({
   tabTextActive: { color: '#fff' },
   content: { padding: 14, paddingBottom: 36 },
   card: { backgroundColor: '#fff', padding: 16, marginBottom: 14 },
+  profileRow: { flexDirection: 'row', alignItems: 'center' },
+  profileText: { flex: 1, marginLeft: 14 },
+  avatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#eee' },
+  avatarEmpty: { backgroundColor: PLUM, alignItems: 'center', justifyContent: 'center' },
+  avatarInitial: { color: '#fff', fontSize: 28, fontWeight: '700' },
+  avatarOverlay: {
+    position: 'absolute', top: 0, left: 0,
+    backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center',
+  },
+  cameraBadge: {
+    position: 'absolute', right: -2, bottom: -2,
+    width: 24, height: 24, borderRadius: 12,
+    backgroundColor: PLUM, borderWidth: 2, borderColor: '#fff',
+    alignItems: 'center', justifyContent: 'center',
+  },
   handle: { fontSize: 20, fontWeight: '700', color: PLUM },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: PLUM, marginBottom: 8 },
   meta: { color: '#555', marginTop: 2 },
