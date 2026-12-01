@@ -3,6 +3,7 @@ import {
   View, Text, Image, FlatList, Pressable, StyleSheet, Alert, RefreshControl,
 } from 'react-native';
 import { useFocusEffect, router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../lib/api';
 
 // The Wardrobe tab: a 2-column grid of the logged-in user's items.
@@ -72,7 +73,18 @@ export default function Wardrobe() {
         keyExtractor={(item) => String(item.item_id)}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
         ListEmptyComponent={
-          !loading && <Text style={styles.empty}>Your wardrobe is empty. Items you add show up here.</Text>
+          !loading && <Text style={styles.empty}>Your wardrobe is empty. Tap Add item to add your first piece.</Text>
+        }
+        // The "Add item" bar sits above the grid and scrolls with it
+        ListHeaderComponent={
+          <Pressable
+            style={styles.addBar}
+            onPress={() => router.push('/add-item')}   // opens add-item.jsx
+            accessibilityRole="button"
+          >
+            <Ionicons name="add" size={22} color={PLUM} />
+            <Text style={styles.addText}>Add item</Text>
+          </Pressable>
         }
         renderItem={renderItem}
       />
@@ -83,6 +95,12 @@ export default function Wardrobe() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#f4f4f4' },
   content: { padding: 10 },
+  addBar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    margin: 6, paddingVertical: 16,
+    backgroundColor: '#fff', borderWidth: 2, borderColor: PLUM, borderStyle: 'dashed',
+  },
+  addText: { fontSize: 16, fontWeight: '700', color: PLUM },
   card: {
     flex: 1, margin: 6, maxWidth: '50%',
     backgroundColor: '#fff', padding: 8,

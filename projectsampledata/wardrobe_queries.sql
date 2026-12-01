@@ -2,7 +2,7 @@
 -- Wardrobe queries: the SQL behind the Wardrobe tab, the item detail
 -- page and the edit screen (api/src/routes/items.js)
 -- Run in Workbench with the seed data and maggie_setup.sql loaded.
--- Run step 0 first. Steps 3 and 4 change data, so they run inside a
+-- Run step 0 first. Steps 3, 4 and 5 change data, so they run inside a
 -- transaction and end with ROLLBACK: nothing is saved.
 -- =====================================================================
 
@@ -84,3 +84,16 @@ WHERE it.item_id = @item ORDER BY t.tag_name;
 ROLLBACK;
 SELECT t.tag_name FROM item_tags it JOIN tags t ON t.tag_id = it.tag_id
 WHERE it.item_id = @item ORDER BY t.tag_name;
+
+-- 5. PUT /items/:id/images: replace the item's photos, as one transaction.
+--    The list order becomes sort_order, so the first photo (0) is the main one.
+--    Expected inside: 2 rows, the new photo at sort_order 0.
+--    After ROLLBACK: the original single photo.
+START TRANSACTION;
+DELETE FROM item_images WHERE item_id = @item;
+INSERT INTO item_images (item_id, image_url, sort_order)
+VALUES (@item, 'https://example.com/new-main-photo.jpg', 0),
+       (@item, 'https://placehold.co/600x600/222222/FFFFFF/png?text=Leather+Loafers', 1);
+SELECT image_url, sort_order FROM item_images WHERE item_id = @item ORDER BY sort_order;
+ROLLBACK;
+SELECT image_url, sort_order FROM item_images WHERE item_id = @item ORDER BY sort_order;

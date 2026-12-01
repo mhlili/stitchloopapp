@@ -5,10 +5,12 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import AppHeader from '../../components/AppHeader';
+import PhotoRow from '../../components/PhotoRow';
 import { api } from '../../lib/api';
 
 // Edit one wardrobe item. Loads it with GET /items/:id, then saves with
-// PATCH /items/:id (the info) and PUT /items/:id/tags (the tags).
+// PATCH /items/:id (the info), PUT /items/:id/tags (the tags) and
+// PUT /items/:id/images (the photos).
 
 const PLUM = '#3b2335';
 
@@ -25,21 +27,26 @@ const FIELDS = [
 export default function EditItem() {
   const { id } = useLocalSearchParams();
   const [form, setForm] = useState(null);   // the values being edited
+  const [photos, setPhotos] = useState([]);  // Cloudinary URLs, first is the main photo
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Fill the form with the item's current values
   useFocusEffect(useCallback(() => {
     api(`/items/${id}`)
-      .then((item) => setForm({
-        item_name: item.item_name ?? '',
-        brand: item.brand ?? '',
-        category: item.category ?? '',
-        color: item.color ?? '',
-        size: item.size ?? '',
-        purchase_price: item.purchase_price != null ? item.purchase_price.toFixed(2) : '',
-        notes: item.notes ?? '',
-        tags: item.tags.join(', '),
-      }))
+      .then((item) => {
+        setPhotos(item.images);
+        setForm({
+          item_name: item.item_name ?? '',
+          brand: item.brand ?? '',
+          category: item.category ?? '',
+          color: item.color ?? '',
+          size: item.size ?? '',
+          purchase_price: item.purchase_price != null ? item.purchase_price.toFixed(2) : '',
+          notes: item.notes ?? '',
+          tags: item.tags.join(', '),
+        });
+      })
       .catch((err) => Alert.alert('Could not load this item', err.message));
   }, [id]));
 
@@ -58,6 +65,7 @@ export default function EditItem() {
         method: 'PUT',
         body: { tags: tags.split(',').map((t) => t.trim()).filter(Boolean) },
       });
+      await api(`/items/${id}/images`, { method: 'PUT', body: { image_urls: photos } });
       router.back();   // the detail page reloads itself when it comes back into view
     } catch (err) {
       Alert.alert('Could not save', err.message);
@@ -79,6 +87,8 @@ export default function EditItem() {
         >
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Text style={styles.title}>Edit Item</Text>
+
+            <PhotoRow photos={photos} onChange={setPhotos} onUploadingChange={setUploading} />
 
             {FIELDS.map((f) => (
               <View key={f.key} style={styles.field}>
@@ -124,7 +134,11 @@ export default function EditItem() {
               />
             </View>
 
-            <Pressable style={styles.saveButton} onPress={save} disabled={saving}>
+            <Pressable
+              style={[styles.saveButton, (saving || uploading) && styles.disabled]}
+              onPress={save}
+              disabled={saving || uploading}
+            >
               {saving
                 ? <ActivityIndicator color="#fff" />
                 : <Text style={styles.saveText}>Save Changes</Text>}
@@ -152,5 +166,6 @@ const styles = StyleSheet.create({
     backgroundColor: PLUM, paddingVertical: 14, borderRadius: 4,
     alignItems: 'center', marginTop: 28,
   },
+  disabled: { opacity: 0.6 },
   saveText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 });
