@@ -250,6 +250,42 @@ router.get('/me/stats', async (req, res) => {
   res.json({ month, ...wardrobe, ...counts });
 });
 
+// GET /users/me/transactions  -> transaction history: items I sold and bought, newest first
+// Buyer and seller come from the transactions table, not items.user_id, because
+// an item's owner changes when it's bought. The sale price is listings.price.
+router.get('/me/transactions', async (req, res) => {
+  const [rows] = await pool.query(
+    `SELECT t.transaction_id, 'sold' AS type, i.item_id, i.item_name, l.price,
+            buyer.username AS other_username, t.purchased_at,
+            (SELECT img.image_url FROM item_images img
+              WHERE img.item_id = i.item_id
+              ORDER BY img.sort_order LIMIT 1) AS image_url
+     FROM transactions t
+     JOIN listings l    ON l.listing_id = t.listing_id
+     JOIN items i       ON i.item_id = l.item_id
+     JOIN users buyer   ON buyer.user_id = t.buyer_id
+     WHERE t.seller_id = ?
+
+     UNION ALL
+
+     SELECT t.transaction_id, 'bought', i.item_id, i.item_name, l.price,
+            seller.username, t.purchased_at,
+            (SELECT img.image_url FROM item_images img
+              WHERE img.item_id = i.item_id
+              ORDER BY img.sort_order LIMIT 1)
+     FROM transactions t
+     JOIN listings l    ON l.listing_id = t.listing_id
+     JOIN items i       ON i.item_id = l.item_id
+     JOIN users seller  ON seller.user_id = t.seller_id
+     WHERE t.buyer_id = ?
+
+     ORDER BY purchased_at DESC, transaction_id DESC
+     LIMIT 100`,
+    [req.userId, req.userId]
+  );
+  res.json(rows);
+});
+
 // GET /users/me/notifications -> list notifications + unread count
 router.get('/me/notifications', async (req, res) => {
   const [rows] = await pool.query(
