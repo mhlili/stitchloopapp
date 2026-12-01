@@ -163,6 +163,42 @@ router.put('/:id/tags', async (req, res) => {
   res.status(204).end();
 });
 
+// PUT /items/:id/images   { image_urls: ['https://...', ...] }
+// Replaces all of the item's photos. The order of the list becomes sort_order,
+// so the first URL (sort_order 0) is the main photo. One transaction:
+// if anything fails, the item keeps its old photos.
+router.put('/:id/images', async (req, res) => {
+  const urls = req.body?.image_urls;
+  if (!Array.isArray(urls) || urls.some((u) => typeof u !== 'string' || u.trim() === '')) {
+    return res.status(400).json({ error: 'image_urls must be a list of links' });
+  }
+  if (urls.some((u) => u.length > 500)) {
+    return res.status(400).json({ error: 'An image link is too long' });
+  }
+
+  const found = await withTransaction(async (conn) => {
+    // Only the owner can change an item's photos
+    const [[item]] = await conn.query(
+      'SELECT item_id FROM items WHERE item_id = ? AND user_id = ? FOR UPDATE',
+      [req.params.id, req.userId]
+    );
+    if (!item) return false;
+
+    await conn.query('DELETE FROM item_images WHERE item_id = ?', [req.params.id]);
+
+    for (const [i, url] of urls.entries()) {
+      await conn.query(
+        'INSERT INTO item_images (item_id, image_url, sort_order) VALUES (?, ?, ?)',
+        [req.params.id, url, i]
+      );
+    }
+    return true;
+  });
+
+  if (!found) return res.status(404).json({ error: 'Item not found' });
+  res.status(204).end();
+});
+
 // POST /items
 // { item_name, brand, category, color, size, notes, purchase_price, image_urls: [], tags: [] }
 router.post('/', async (req, res) => {
