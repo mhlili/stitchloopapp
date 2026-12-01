@@ -318,6 +318,52 @@ BEGIN
     END IF;
 END$$
 
+-- Notify a user when someone follows them.
+CREATE TRIGGER trg_follows_notify
+AFTER INSERT ON follows
+FOR EACH ROW
+BEGIN
+    DECLARE v_follower_name VARCHAR(50);
+
+    SELECT username INTO v_follower_name
+    FROM users
+    WHERE user_id = NEW.follower_id;
+
+    INSERT INTO notifications (user_id, notification_type, message)
+    VALUES (
+        NEW.following_id,
+        'follow',
+        CONCAT('@', v_follower_name, ' started following you')
+    );
+END$$
+
+-- Notify the post's author when someone else likes their post.
+CREATE TRIGGER trg_post_likes_notify
+AFTER INSERT ON post_likes
+FOR EACH ROW
+BEGIN
+    DECLARE v_liker_name VARCHAR(50);
+    DECLARE v_post_owner_id INT;
+
+    SELECT username INTO v_liker_name
+    FROM users
+    WHERE user_id = NEW.user_id;
+
+    SELECT o.user_id INTO v_post_owner_id
+    FROM posts p
+    JOIN outfits o ON o.outfit_id = p.outfit_id
+    WHERE p.post_id = NEW.post_id;
+
+    IF v_post_owner_id IS NOT NULL AND v_post_owner_id <> NEW.user_id THEN
+        INSERT INTO notifications (user_id, notification_type, message)
+        VALUES (
+            v_post_owner_id,
+            'like',
+            CONCAT('@', v_liker_name, ' liked your post')
+        );
+    END IF;
+END$$
+
 DELIMITER ;
 
 
