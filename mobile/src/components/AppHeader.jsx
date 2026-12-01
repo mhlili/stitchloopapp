@@ -13,11 +13,11 @@ function Logo() {
   );
 }
 
-// Warnings and stats are "one layer on top" screens: opening one never
-// stacks on top of the other, so Back always returns to where you started.
-const OVERLAYS = ['/warnings', '/stats'];
+// Sell, warnings and stats are "one layer on top" screens: opening one never
+// stacks on top of another, so Back always returns to where you started.
+const OVERLAYS = ['/sell', '/warnings', '/stats'];
 
-// Shared header: logo on the left, warnings and stats buttons on the right.
+// Shared header: logo on the left, sell, warnings and stats buttons on the right.
 // Pass showBack on screens opened on top of the tabs (stats, history, etc.).
 export default function AppHeader({ showBack = false }) {
   const insets = useSafeAreaInsets();
@@ -26,7 +26,7 @@ export default function AppHeader({ showBack = false }) {
   function open(path) {
     if (pathname === path) return;                    // already here: do nothing
     if (OVERLAYS.includes(pathname)) {
-      // swap warnings <-> stats; swap=1 makes _layout.jsx fade instead of slide
+      // swap between overlays; swap=1 makes _layout.jsx fade instead of slide
       router.replace({ pathname: path, params: { swap: '1' } });
     } else {
       router.push(path);                              // slides in, one layer on top
@@ -48,6 +48,9 @@ export default function AppHeader({ showBack = false }) {
       </View>
 
       <View style={styles.right}>
+        <Pressable onPress={() => open('/sell')} hitSlop={8} accessibilityLabel="Sell">
+          <Ionicons name="pricetag" size={26} color={iconColor('/sell')} />
+        </Pressable>
         <Pressable onPress={() => open('/warnings')} hitSlop={8} accessibilityLabel="Bottom of the closet">
           <Ionicons name="alert-circle" size={30} color={iconColor('/warnings')} />
         </Pressable>
