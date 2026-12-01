@@ -43,6 +43,48 @@ router.get('/bottom-of-closet', async (req, res) => {
   res.json({ reminder_after_days: settings.reminder_after_days, items });
 });
 
+// GET /items/:id  -> one of my items, with its wear stats, photos and tags
+// (must stay below /bottom-of-closet: /:id matches any word, so it would
+// otherwise treat "bottom-of-closet" as an id)
+router.get('/:id', async (req, res) => {
+  // 1. The item and its wear stats. "AND i.user_id = ?" means you only
+  //    get the item if you own it, so nobody can open someone else's item.
+  const [[item]] = await pool.query(
+    `SELECT i.item_id, i.item_name, i.brand, i.category, i.color, i.size,
+            i.notes, i.purchase_price,
+            s.wear_count, s.cost_per_wear, s.last_worn_on,
+            EXISTS (SELECT 1 FROM listings l
+                     WHERE l.item_id = i.item_id AND l.status = 'active') AS is_listed
+     FROM items i
+     JOIN item_wear_stats s ON s.item_id = i.item_id
+     WHERE i.item_id = ? AND i.user_id = ?`,
+    [req.params.id, req.userId]
+  );
+  if (!item) return res.status(404).json({ error: 'Item not found' });
+
+  // 2. All of its photos, main photo (sort_order 0) first
+  const [images] = await pool.query(
+    'SELECT image_url FROM item_images WHERE item_id = ? ORDER BY sort_order',
+    [req.params.id]
+  );
+
+  // 3. Its tags, through the item_tags join table
+  const [tags] = await pool.query(
+    `SELECT t.tag_name
+     FROM item_tags it
+     JOIN tags t ON t.tag_id = it.tag_id
+     WHERE it.item_id = ?
+     ORDER BY t.tag_name`,
+    [req.params.id]
+  );
+
+  res.json({
+    ...item,
+    images: images.map((r) => r.image_url),
+    tags: tags.map((r) => r.tag_name),
+  });
+});
+
 // POST /items
 // { item_name, brand, category, color, size, notes, purchase_price, image_urls: [], tags: [] }
 router.post('/', async (req, res) => {

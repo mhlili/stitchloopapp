@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import {
-  View, Text, Image, FlatList, StyleSheet, Alert, RefreshControl,
+  View, Text, Image, FlatList, Pressable, StyleSheet, Alert, RefreshControl,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, router } from 'expo-router';
 import { api } from '../../lib/api';
 
 // The Wardrobe tab: a 2-column grid of the logged-in user's items.
@@ -41,7 +41,11 @@ export default function Wardrobe() {
   function renderItem({ item }) {
     const cost = costLine(item);
     return (
-      <View style={styles.card}>
+      <Pressable
+        style={styles.card}
+        onPress={() => router.push(`/item/${item.item_id}`)}   // opens item/[id].jsx
+        accessibilityLabel={item.item_name}
+      >
         {item.image_url
           ? <Image source={{ uri: item.image_url }} style={styles.square} resizeMode="contain" />
           : <View style={[styles.square, styles.noImage]} />}
@@ -55,7 +59,7 @@ export default function Wardrobe() {
 
         <Text style={styles.name} numberOfLines={1}>{item.item_name}</Text>
         {cost && <Text style={styles.meta}>{cost}</Text>}
-      </View>
+      </Pressable>
     );
   }
 
