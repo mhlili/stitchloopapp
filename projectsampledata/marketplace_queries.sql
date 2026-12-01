@@ -1,27 +1,37 @@
 -- =====================================================================
--- Stitch Loop: Marketplace, Transactions page, and Feed queries
--- Run against the seed data (projectsampledata/seed.sql).
--- Change @me to the user you want to test as.
--- In the API, @me becomes ? and the value comes from req.userId.
+-- Marketplace queries: the SQL behind api/src/routes/listings.js,
+-- written so you can run and test each one in MySQL Workbench.
+--
+-- The API fills each ? from the request. Here, session variables
+-- (@user, @listing, ...) stand in for those values.
+-- Uses the seed data (run seed.sql first), logged in as Ava.
+--
+-- Run one block at a time: highlight it and press Cmd/Ctrl + Enter.
 -- =====================================================================
 
--- Find seed user ids to test with
-SELECT user_id, username FROM users WHERE email LIKE '%@seed.test';
+-- =====================================================================
+-- Stitch Loop: Marketplace queries (for groupXX_queries_and_output.pdf)
+-- Tables: listings, transactions, plus items and users
+-- Expected results assume projectsampledata/seed.sql has been run.
+-- Run step 0 first.
+-- =====================================================================
+
+
+-- 0. Test values: the logged-in user and a listing they could buy
+SET @me = (SELECT user_id FROM users WHERE email = 'ava@seed.test');
+
+SELECT listing_id INTO @listing
+FROM listings
+WHERE status = 'active' AND user_id <> @me
+ORDER BY listed_at DESC
+LIMIT 1;
 
 
 -- ---------------------------------------------------------------------
--- 1. Marketplace
--- Every active listing except my own, newest first, with the main photo.
--- The seller is listings.user_id (seller at listing time).
+-- Q1. Browse the marketplace
+-- Everything for sale except my own listings, newest first.
 -- ---------------------------------------------------------------------
-SET @me = 2;
-
-SELECT l.listing_id, l.price, l.listed_at,
-       i.item_id, i.item_name, i.brand, i.size,
-       u.username AS seller,
-       (SELECT img.image_url FROM item_images img
-        WHERE img.item_id = i.item_id
-        ORDER BY img.sort_order LIMIT 1) AS photo
+SELECT l.listing_id, l.price, i.item_name, i.size, u.username AS seller
 FROM listings l
 JOIN items i ON i.item_id = l.item_id
 JOIN users u ON u.user_id = l.user_id
@@ -29,62 +39,80 @@ WHERE l.status = 'active'
   AND l.user_id <> @me
 ORDER BY l.listed_at DESC;
 
--- Expected result (as user ___):
---
+-- Expected:
+--   (run and fill in)
 
 
 -- ---------------------------------------------------------------------
--- 2. Transactions page
--- Items I sold and items I bought, in one list, newest first.
--- Buyer and seller come from the transactions table, not items.user_id,
--- because an item's owner changes when it is bought.
--- The sale price is listings.price.
+-- Q2. My listings
+-- What I'm currently selling.
+-- ---------------------------------------------------------------------
+SELECT l.listing_id, l.price, l.listed_at, i.item_name
+FROM listings l
+JOIN items i ON i.item_id = l.item_id
+WHERE l.status = 'active'
+  AND l.user_id = @me
+ORDER BY l.listed_at DESC;
+
+
+
+-- ---------------------------------------------------------------------
+-- Q3. List an item for sale
+-- trg_listings_owner rejects the insert if I don't own the item.
+-- Ends with ROLLBACK so nothing is saved.
+-- ---------------------------------------------------------------------
+SELECT item_id INTO @my_item
+FROM items i
+WHERE i.user_id = @me
+  AND NOT EXISTS (SELECT 1 FROM listings l
+                  WHERE l.item_id = i.item_id AND l.status = 'active')
+LIMIT 1;
+
+START TRANSACTION;
+INSERT INTO listings (item_id, user_id, price) VALUES (@my_item, @me, 12.00);
+SELECT listing_id, item_id, price, status FROM listings WHERE listing_id = LAST_INSERT_ID();
+ROLLBACK;
+
+
+
+-- ---------------------------------------------------------------------
+-- Q4. Buy a listing
+-- purchase_listing records the transaction, marks the listing sold,
+-- gives the item to the buyer, and notifies both users in one step.
+-- It saves its own changes, so re-run seed.sql to reset afterward.
+-- ---------------------------------------------------------------------
+CALL purchase_listing(@listing, @me);
+
+SELECT l.status, i.user_id AS new_owner, i.purchase_price
+FROM listings l
+JOIN items i ON i.item_id = l.item_id
+WHERE l.listing_id = @listing;
+
+
+-- ---------------------------------------------------------------------
+-- 4. List an item for sale
+-- Puts one of my items up for sale at a price I choose.
+-- source = 'manual' means it was listed by hand, not from Bottom of the Closet.
+-- trg_listings_owner rejects the insert if I don't own the item.
+-- Ends with ROLLBACK so nothing is saved; use COMMIT to keep it.
 -- ---------------------------------------------------------------------
 SET @me = 2;
 
-SELECT 'sold' AS type, i.item_name, l.price,
-       buyer.username AS other_person, t.purchased_at
-FROM transactions t
-JOIN listings l ON l.listing_id = t.listing_id
-JOIN items i ON i.item_id = l.item_id
-JOIN users buyer ON buyer.user_id = t.buyer_id
-WHERE t.seller_id = @me
+SELECT item_id INTO @my_item
+FROM items i
+WHERE i.user_id = @me
+  AND NOT EXISTS (SELECT 1 FROM listings l
+                  WHERE l.item_id = i.item_id AND l.status = 'active')
+LIMIT 1;
 
-UNION ALL
+START TRANSACTION;
 
-SELECT 'bought', i.item_name, l.price,
-       seller.username, t.purchased_at
-FROM transactions t
-JOIN listings l ON l.listing_id = t.listing_id
-JOIN items i ON i.item_id = l.item_id
-JOIN users seller ON seller.user_id = t.seller_id
-WHERE t.buyer_id = @me
+INSERT INTO listings (item_id, user_id, price, source)
+VALUES (@my_item, @me, 12.00, 'manual');
 
-ORDER BY purchased_at DESC;
+SELECT listing_id, item_id, price, source, status
+FROM listings WHERE listing_id = LAST_INSERT_ID();
 
--- Expected result (as user ___):
---
+ROLLBACK;
 
 
--- ---------------------------------------------------------------------
--- 3. Following feed
--- Posts from people I follow, newest first, with like counts.
--- posts has no user_id; the author comes from posts -> outfits.user_id.
--- ---------------------------------------------------------------------
-SET @me = 2;
-
-SELECT p.post_id, p.caption, p.created_at,
-       o.outfit_id, o.photo_url,
-       u.username AS author,
-       (SELECT COUNT(*) FROM post_likes pl
-        WHERE pl.post_id = p.post_id) AS like_count
-FROM follows f
-JOIN outfits o ON o.user_id = f.following_id
-JOIN posts p ON p.outfit_id = o.outfit_id
-JOIN users u ON u.user_id = o.user_id
-WHERE f.follower_id = @me
-ORDER BY p.created_at DESC
-LIMIT 20;
-
--- Expected result (as user ___):
---
